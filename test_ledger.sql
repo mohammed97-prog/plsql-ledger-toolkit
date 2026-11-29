@@ -1,0 +1,26 @@
+SET SERVEROUTPUT ON
+
+INSERT INTO accounts (account_id, holder_name) VALUES (1, 'Test Account');
+
+DECLARE
+  v_id NUMBER;
+BEGIN
+  v_id := ledger_pkg.post_entry(1, 500, 'Opening deposit');
+  v_id := ledger_pkg.post_entry(1, -120, 'Withdrawal');
+  DBMS_OUTPUT.PUT_LINE('Mismatches after postings: ' || ledger_pkg.reconcile);
+
+  ledger_pkg.reverse_entry(v_id);
+  DBMS_OUTPUT.PUT_LINE('Mismatches after reversal: ' || ledger_pkg.reconcile);
+
+  BEGIN
+    v_id := ledger_pkg.post_entry(1, -10000, 'Too large');
+  EXCEPTION
+    WHEN ledger_pkg.e_insufficient_funds THEN
+      DBMS_OUTPUT.PUT_LINE('Overdraft rejected as expected');
+  END;
+
+  ledger_pkg.snapshot_balances;
+END;
+/
+
+ROLLBACK;
