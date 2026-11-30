@@ -17,6 +17,8 @@ checking that account balances match the ledger.
   entry. An entry can only be reversed once.
 - `snapshot_balances` stores closing balances per day (MERGE, so it can be
   re-run safely).
+- `print_statement` prints an account statement for a date range with opening
+  balance, a running balance per entry and totals, via DBMS_OUTPUT.
 - `reconcile` lists accounts where the stored balance differs from the sum of
   their ledger entries and returns the count.
 
