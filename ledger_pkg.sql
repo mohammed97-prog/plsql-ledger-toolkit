@@ -12,6 +12,13 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
 
   PROCEDURE snapshot_balances (p_date IN DATE DEFAULT TRUNC(SYSDATE));
 
+  -- Prints an account statement for the given date range (inclusive)
+  PROCEDURE print_statement (
+    p_account_id IN NUMBER,
+    p_from       IN DATE,
+    p_to         IN DATE
+  );
+
   -- Returns the number of accounts whose stored balance differs from the ledger
   FUNCTION reconcile RETURN NUMBER;
 END ledger_pkg;
@@ -84,6 +91,58 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
        INSERT (account_id, balance_date, closing_bal)
        VALUES (a.account_id, p_date, a.balance);
   END snapshot_balances;
+
+  PROCEDURE print_statement (
+    p_account_id IN NUMBER,
+    p_from       IN DATE,
+    p_to         IN DATE
+  ) IS
+    v_holder  accounts.holder_name%TYPE;
+    v_running NUMBER(15,2);
+    v_in      NUMBER(15,2) := 0;
+    v_out     NUMBER(15,2) := 0;
+  BEGIN
+    SELECT holder_name INTO v_holder
+      FROM accounts
+     WHERE account_id = p_account_id;
+
+    SELECT NVL(SUM(amount), 0) INTO v_running
+      FROM ledger_entries
+     WHERE account_id = p_account_id
+       AND entry_date < p_from;
+
+    DBMS_OUTPUT.PUT_LINE('Account statement: ' || p_account_id || ' - ' || v_holder);
+    DBMS_OUTPUT.PUT_LINE(TO_CHAR(p_from, 'YYYY-MM-DD') || ' to ' ||
+                         TO_CHAR(p_to, 'YYYY-MM-DD'));
+    DBMS_OUTPUT.PUT_LINE('Opening balance: ' ||
+                         TO_CHAR(v_running, 'FM999999990.00'));
+
+    FOR e IN (
+      SELECT entry_date, description, amount
+        FROM ledger_entries
+       WHERE account_id = p_account_id
+         AND entry_date >= p_from
+         AND entry_date < p_to + 1
+       ORDER BY entry_date, entry_id
+    ) LOOP
+      v_running := v_running + e.amount;
+      IF e.amount >= 0 THEN
+        v_in := v_in + e.amount;
+      ELSE
+        v_out := v_out - e.amount;
+      END IF;
+      DBMS_OUTPUT.PUT_LINE(
+        TO_CHAR(e.entry_date, 'YYYY-MM-DD') || '  ' ||
+        RPAD(NVL(e.description, '-'), 30) || '  ' ||
+        TO_CHAR(e.amount, 'FM999999990.00') || '  ' ||
+        TO_CHAR(v_running, 'FM999999990.00'));
+    END LOOP;
+
+    DBMS_OUTPUT.PUT_LINE('Total in:  ' || TO_CHAR(v_in, 'FM999999990.00'));
+    DBMS_OUTPUT.PUT_LINE('Total out: ' || TO_CHAR(v_out, 'FM999999990.00'));
+    DBMS_OUTPUT.PUT_LINE('Closing balance: ' ||
+                         TO_CHAR(v_running, 'FM999999990.00'));
+  END print_statement;
 
   FUNCTION reconcile RETURN NUMBER IS
     v_mismatches NUMBER := 0;
