@@ -19,6 +19,8 @@ BEGIN
       DBMS_OUTPUT.PUT_LINE('Overdraft rejected as expected');
   END;
 
+  ledger_pkg.print_statement(1, TRUNC(SYSDATE) - 1, TRUNC(SYSDATE) + 1);
+
   ledger_pkg.snapshot_balances;
 END;
 /
