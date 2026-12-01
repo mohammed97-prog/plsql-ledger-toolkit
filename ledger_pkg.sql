@@ -1,6 +1,7 @@
 CREATE OR REPLACE PACKAGE ledger_pkg AS
   e_insufficient_funds EXCEPTION;
   e_already_reversed   EXCEPTION;
+  e_missing_snapshot   EXCEPTION;
 
   FUNCTION post_entry (
     p_account_id  IN NUMBER,
@@ -17,6 +18,15 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
     p_account_id IN NUMBER,
     p_from       IN DATE,
     p_to         IN DATE
+  );
+
+  -- Posts simple interest for the days in the range, using the closing
+  -- balance stored for each day (365 day year)
+  PROCEDURE accrue_interest (
+    p_account_id  IN NUMBER,
+    p_annual_rate IN NUMBER,
+    p_from        IN DATE,
+    p_to          IN DATE
   );
 
   -- Returns the number of accounts whose stored balance differs from the ledger
@@ -143,6 +153,44 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
     DBMS_OUTPUT.PUT_LINE('Closing balance: ' ||
                          TO_CHAR(v_running, 'FM999999990.00'));
   END print_statement;
+
+  PROCEDURE accrue_interest (
+    p_account_id  IN NUMBER,
+    p_annual_rate IN NUMBER,
+    p_from        IN DATE,
+    p_to          IN DATE
+  ) IS
+    v_start    DATE := TRUNC(p_from);
+    v_end      DATE := TRUNC(p_to);
+    v_balance  daily_balances.closing_bal%TYPE;
+    v_interest NUMBER(15,4) := 0;
+  BEGIN
+    IF v_end < v_start THEN
+      RAISE_APPLICATION_ERROR(-20001, 'End date is before start date');
+    END IF;
+
+    FOR i IN 0 .. (v_end - v_start) LOOP
+      BEGIN
+        SELECT closing_bal INTO v_balance
+          FROM daily_balances
+         WHERE account_id = p_account_id
+           AND balance_date = v_start + i;
+      EXCEPTION
+        WHEN NO_DATA_FOUND THEN
+          RAISE e_missing_snapshot;
+      END;
+      v_interest := v_interest + v_balance * p_annual_rate / 100 / 365;
+    END LOOP;
+
+    IF ROUND(v_interest, 2) <> 0 THEN
+      post_entry(
+        p_account_id,
+        ROUND(v_interest, 2),
+        'Interest ' || TO_CHAR(v_start, 'YYYY-MM-DD') || ' to ' ||
+        TO_CHAR(v_end, 'YYYY-MM-DD') || ' at ' || p_annual_rate || '%'
+      );
+    END IF;
+  END accrue_interest;
 
   FUNCTION reconcile RETURN NUMBER IS
     v_mismatches NUMBER := 0;
