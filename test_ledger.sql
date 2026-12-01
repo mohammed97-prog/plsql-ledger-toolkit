@@ -21,7 +21,10 @@ BEGIN
 
   ledger_pkg.print_statement(1, TRUNC(SYSDATE) - 1, TRUNC(SYSDATE) + 1);
 
-  ledger_pkg.snapshot_balances;
+  -- Interest reads the closing balance of each day, so snapshot it first
+  ledger_pkg.snapshot_balances(TRUNC(SYSDATE));
+  ledger_pkg.accrue_interest(1, 12, TRUNC(SYSDATE), TRUNC(SYSDATE));
+  DBMS_OUTPUT.PUT_LINE('Mismatches after interest: ' || ledger_pkg.reconcile);
 END;
 /
 
