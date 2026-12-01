@@ -19,6 +19,9 @@ checking that account balances match the ledger.
   re-run safely).
 - `print_statement` prints an account statement for a date range with opening
   balance, a running balance per entry and totals, via DBMS_OUTPUT.
+- `accrue_interest` posts simple interest for a date range from the closing
+  balance stored for each day, using a 365 day year. Every day in the range
+  needs a snapshot, otherwise `e_missing_snapshot` is raised.
 - `reconcile` lists accounts where the stored balance differs from the sum of
   their ledger entries and returns the count.
 
@@ -31,3 +34,7 @@ checking that account balances match the ledger.
 ```
 
 The test script rolls back at the end, so it leaves no data behind.
+
+Written for Oracle 11g. There is no database instance on the machine this was
+built on, so the scripts have not been run yet; they are checked by reading
+only.
