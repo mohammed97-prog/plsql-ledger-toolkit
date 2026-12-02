@@ -29,6 +29,12 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
     p_to          IN DATE
   );
 
+  -- Balance of the account at the end of p_date, from the ledger entries
+  FUNCTION balance_on (
+    p_account_id IN NUMBER,
+    p_date       IN DATE
+  ) RETURN NUMBER;
+
   -- Returns the number of accounts whose stored balance differs from the ledger
   FUNCTION reconcile RETURN NUMBER;
 END ledger_pkg;
@@ -191,6 +197,19 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
       );
     END IF;
   END accrue_interest;
+
+  FUNCTION balance_on (
+    p_account_id IN NUMBER,
+    p_date       IN DATE
+  ) RETURN NUMBER IS
+    v_balance NUMBER(15,2);
+  BEGIN
+    SELECT NVL(SUM(amount), 0) INTO v_balance
+      FROM ledger_entries
+     WHERE account_id = p_account_id
+       AND entry_date < TRUNC(p_date) + 1;
+    RETURN v_balance;
+  END balance_on;
 
   FUNCTION reconcile RETURN NUMBER IS
     v_mismatches NUMBER := 0;
