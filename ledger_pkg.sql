@@ -29,6 +29,13 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
     p_to          IN DATE
   );
 
+  -- Number of ledger entries for the account in the date range (inclusive)
+  FUNCTION entry_count (
+    p_account_id IN NUMBER,
+    p_from       IN DATE,
+    p_to         IN DATE
+  ) RETURN NUMBER;
+
   -- Balance of the account at the end of p_date, from the ledger entries
   FUNCTION balance_on (
     p_account_id IN NUMBER,
@@ -197,6 +204,21 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
       );
     END IF;
   END accrue_interest;
+
+  FUNCTION entry_count (
+    p_account_id IN NUMBER,
+    p_from       IN DATE,
+    p_to         IN DATE
+  ) RETURN NUMBER IS
+    v_count NUMBER;
+  BEGIN
+    SELECT COUNT(*) INTO v_count
+      FROM ledger_entries
+     WHERE account_id = p_account_id
+       AND entry_date >= TRUNC(p_from)
+       AND entry_date < TRUNC(p_to) + 1;
+    RETURN v_count;
+  END entry_count;
 
   FUNCTION balance_on (
     p_account_id IN NUMBER,
