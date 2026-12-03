@@ -8,6 +8,8 @@ BEGIN
   v_id := ledger_pkg.post_entry(1, 500, 'Opening deposit');
   v_id := ledger_pkg.post_entry(1, -120, 'Withdrawal');
   DBMS_OUTPUT.PUT_LINE('Mismatches after postings: ' || ledger_pkg.reconcile);
+  DBMS_OUTPUT.PUT_LINE('Entries today: ' ||
+                       ledger_pkg.entry_count(1, SYSDATE, SYSDATE));
   DBMS_OUTPUT.PUT_LINE('Balance today: ' || ledger_pkg.balance_on(1, SYSDATE));
 
   ledger_pkg.reverse_entry(v_id);
