@@ -22,6 +22,7 @@ checking that account balances match the ledger.
 - `accrue_interest` posts simple interest for a date range from the closing
   balance stored for each day, using a 365 day year. Every day in the range
   needs a snapshot, otherwise `e_missing_snapshot` is raised.
+- `entry_count` counts the entries of an account in a date range.
 - `balance_on` returns the balance of an account at the end of a given day,
   summed from the ledger entries.
 - `reconcile` lists accounts where the stored balance differs from the sum of
