@@ -1,6 +1,7 @@
 SET SERVEROUTPUT ON
 
 INSERT INTO accounts (account_id, holder_name) VALUES (1, 'Test Account');
+INSERT INTO accounts (account_id, holder_name) VALUES (2, 'Savings Account');
 
 DECLARE
   v_id NUMBER;
@@ -14,6 +15,26 @@ BEGIN
 
   ledger_pkg.reverse_entry(v_id);
   DBMS_OUTPUT.PUT_LINE('Mismatches after reversal: ' || ledger_pkg.reconcile);
+
+  ledger_pkg.transfer_funds(1, 2, 100, 'Move to savings');
+  DBMS_OUTPUT.PUT_LINE('Balance 1 after transfer: ' ||
+                       ledger_pkg.balance_on(1, SYSDATE));
+  DBMS_OUTPUT.PUT_LINE('Balance 2 after transfer: ' ||
+                       ledger_pkg.balance_on(2, SYSDATE));
+
+  BEGIN
+    ledger_pkg.transfer_funds(1, 1, 10, 'To the same account');
+  EXCEPTION
+    WHEN ledger_pkg.e_same_account THEN
+      DBMS_OUTPUT.PUT_LINE('Same account transfer rejected as expected');
+  END;
+
+  BEGIN
+    ledger_pkg.transfer_funds(2, 1, 10000, 'More than the balance');
+  EXCEPTION
+    WHEN ledger_pkg.e_insufficient_funds THEN
+      DBMS_OUTPUT.PUT_LINE('Transfer overdraft rejected as expected');
+  END;
 
   BEGIN
     v_id := ledger_pkg.post_entry(1, -10000, 'Too large');
