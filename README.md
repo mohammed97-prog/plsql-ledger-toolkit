@@ -15,6 +15,9 @@ checking that account balances match the ledger.
   updates the balance in the same transaction.
 - `reverse_entry` posts the opposite amount and links it to the original
   entry. An entry can only be reversed once.
+- `transfer_funds` moves money between two accounts in one transaction, with an
+  outgoing and an incoming entry. Both account rows are locked in account_id
+  order so transfers in opposite directions cannot deadlock.
 - `snapshot_balances` stores closing balances per day (MERGE, so it can be
   re-run safely).
 - `print_statement` prints an account statement for a date range with opening
