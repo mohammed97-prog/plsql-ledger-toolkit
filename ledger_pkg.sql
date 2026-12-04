@@ -2,6 +2,7 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
   e_insufficient_funds EXCEPTION;
   e_already_reversed   EXCEPTION;
   e_missing_snapshot   EXCEPTION;
+  e_same_account       EXCEPTION;
 
   FUNCTION post_entry (
     p_account_id  IN NUMBER,
@@ -10,6 +11,17 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
   ) RETURN NUMBER;
 
   PROCEDURE reverse_entry (p_entry_id IN NUMBER);
+
+  -- Moves money between two accounts in one transaction: an outgoing entry
+  -- on the source and an incoming one on the target. Both account rows are
+  -- locked in account_id order so two transfers in opposite directions
+  -- cannot deadlock.
+  PROCEDURE transfer_funds (
+    p_from_account IN NUMBER,
+    p_to_account   IN NUMBER,
+    p_amount       IN NUMBER,
+    p_description  IN VARCHAR2 DEFAULT NULL
+  );
 
   PROCEDURE snapshot_balances (p_date IN DATE DEFAULT TRUNC(SYSDATE));
 
@@ -103,6 +115,61 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
        SET reversal_of = p_entry_id
      WHERE entry_id = v_new_id;
   END reverse_entry;
+
+  PROCEDURE transfer_funds (
+    p_from_account IN NUMBER,
+    p_to_account   IN NUMBER,
+    p_amount       IN NUMBER,
+    p_description  IN VARCHAR2 DEFAULT NULL
+  ) IS
+    v_balance accounts.balance%TYPE;
+    v_note    VARCHAR2(200);
+  BEGIN
+    IF p_from_account = p_to_account THEN
+      RAISE e_same_account;
+    END IF;
+
+    IF p_amount <= 0 THEN
+      RAISE_APPLICATION_ERROR(-20002, 'Transfer amount must be positive');
+    END IF;
+
+    -- Fixed lock order: the lower account_id first, whichever side it is on
+    SELECT balance INTO v_balance
+      FROM accounts
+     WHERE account_id = LEAST(p_from_account, p_to_account)
+       FOR UPDATE;
+
+    SELECT balance INTO v_balance
+      FROM accounts
+     WHERE account_id = GREATEST(p_from_account, p_to_account)
+       FOR UPDATE;
+
+    SELECT balance INTO v_balance
+      FROM accounts
+     WHERE account_id = p_from_account;
+
+    IF v_balance < p_amount THEN
+      RAISE e_insufficient_funds;
+    END IF;
+
+    v_note := NVL(p_description, 'Transfer');
+
+    INSERT INTO ledger_entries (entry_id, account_id, amount, description)
+    VALUES (ledger_seq.NEXTVAL, p_from_account, -p_amount,
+            v_note || ' to ' || p_to_account);
+
+    UPDATE accounts
+       SET balance = balance - p_amount
+     WHERE account_id = p_from_account;
+
+    INSERT INTO ledger_entries (entry_id, account_id, amount, description)
+    VALUES (ledger_seq.NEXTVAL, p_to_account, p_amount,
+            v_note || ' from ' || p_from_account);
+
+    UPDATE accounts
+       SET balance = balance + p_amount
+     WHERE account_id = p_to_account;
+  END transfer_funds;
 
   PROCEDURE snapshot_balances (p_date IN DATE DEFAULT TRUNC(SYSDATE)) IS
   BEGIN
