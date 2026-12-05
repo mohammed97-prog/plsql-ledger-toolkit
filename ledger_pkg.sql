@@ -54,6 +54,20 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
     p_date       IN DATE
   ) RETURN NUMBER;
 
+  -- Prints the movement of every account over the date range (inclusive):
+  -- number of entries, money in, money out and the net change, with a total
+  -- line at the end
+  PROCEDURE period_summary (
+    p_from IN DATE,
+    p_to   IN DATE
+  );
+
+  -- Number of accounts with at least one entry in the date range (inclusive)
+  FUNCTION active_accounts (
+    p_from IN DATE,
+    p_to   IN DATE
+  ) RETURN NUMBER;
+
   -- Returns the number of accounts whose stored balance differs from the ledger
   FUNCTION reconcile RETURN NUMBER;
 END ledger_pkg;
@@ -299,6 +313,66 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
        AND entry_date < TRUNC(p_date) + 1;
     RETURN v_balance;
   END balance_on;
+
+  PROCEDURE period_summary (
+    p_from IN DATE,
+    p_to   IN DATE
+  ) IS
+    v_in      NUMBER(15,2) := 0;
+    v_out     NUMBER(15,2) := 0;
+    v_entries NUMBER := 0;
+  BEGIN
+    IF TRUNC(p_to) < TRUNC(p_from) THEN
+      RAISE_APPLICATION_ERROR(-20001, 'End date is before start date');
+    END IF;
+
+    DBMS_OUTPUT.PUT_LINE('Movement summary ' ||
+                         TO_CHAR(TRUNC(p_from), 'YYYY-MM-DD') || ' to ' ||
+                         TO_CHAR(TRUNC(p_to), 'YYYY-MM-DD'));
+    DBMS_OUTPUT.PUT_LINE('Account   Entries       Money in      Money out            Net');
+
+    FOR r IN (
+      SELECT a.account_id,
+             COUNT(l.entry_id) AS entry_cnt,
+             NVL(SUM(CASE WHEN l.amount > 0 THEN l.amount ELSE 0 END), 0) AS total_in,
+             NVL(SUM(CASE WHEN l.amount < 0 THEN -l.amount ELSE 0 END), 0) AS total_out
+        FROM accounts a
+        LEFT JOIN ledger_entries l
+          ON l.account_id = a.account_id
+         AND l.entry_date >= TRUNC(p_from)
+         AND l.entry_date < TRUNC(p_to) + 1
+       GROUP BY a.account_id
+       ORDER BY a.account_id
+    ) LOOP
+      DBMS_OUTPUT.PUT_LINE(
+        RPAD(TO_CHAR(r.account_id), 9) ||
+        LPAD(TO_CHAR(r.entry_cnt), 7) || '  ' ||
+        LPAD(TO_CHAR(r.total_in, 'FM999999990.00'), 13) || '  ' ||
+        LPAD(TO_CHAR(r.total_out, 'FM999999990.00'), 13) || '  ' ||
+        LPAD(TO_CHAR(r.total_in - r.total_out, 'FM999999990.00'), 13));
+      v_entries := v_entries + r.entry_cnt;
+      v_in := v_in + r.total_in;
+      v_out := v_out + r.total_out;
+    END LOOP;
+
+    DBMS_OUTPUT.PUT_LINE('Total: ' || v_entries || ' entries, in ' ||
+                         TO_CHAR(v_in, 'FM999999990.00') || ', out ' ||
+                         TO_CHAR(v_out, 'FM999999990.00') || ', net ' ||
+                         TO_CHAR(v_in - v_out, 'FM999999990.00'));
+  END period_summary;
+
+  FUNCTION active_accounts (
+    p_from IN DATE,
+    p_to   IN DATE
+  ) RETURN NUMBER IS
+    v_count NUMBER;
+  BEGIN
+    SELECT COUNT(DISTINCT account_id) INTO v_count
+      FROM ledger_entries
+     WHERE entry_date >= TRUNC(p_from)
+       AND entry_date < TRUNC(p_to) + 1;
+    RETURN v_count;
+  END active_accounts;
 
   FUNCTION reconcile RETURN NUMBER IS
     v_mismatches NUMBER := 0;
