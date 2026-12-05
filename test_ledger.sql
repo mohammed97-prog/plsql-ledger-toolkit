@@ -44,6 +44,10 @@ BEGIN
   END;
 
   ledger_pkg.print_statement(1, TRUNC(SYSDATE) - 1, TRUNC(SYSDATE) + 1);
+  ledger_pkg.period_summary(TRUNC(SYSDATE) - 1, TRUNC(SYSDATE) + 1);
+  DBMS_OUTPUT.PUT_LINE('Active accounts: ' ||
+                       ledger_pkg.active_accounts(TRUNC(SYSDATE) - 1,
+                                                  TRUNC(SYSDATE) + 1));
 
   -- Interest reads the closing balance of each day, so snapshot it first
   ledger_pkg.snapshot_balances(TRUNC(SYSDATE));
