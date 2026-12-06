@@ -3,6 +3,7 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
   e_already_reversed   EXCEPTION;
   e_missing_snapshot   EXCEPTION;
   e_same_account       EXCEPTION;
+  e_account_closed     EXCEPTION;
 
   FUNCTION post_entry (
     p_account_id  IN NUMBER,
@@ -21,6 +22,13 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
     p_to_account   IN NUMBER,
     p_amount       IN NUMBER,
     p_description  IN VARCHAR2 DEFAULT NULL
+  );
+
+  -- Closes an account. Any balance left is transferred to p_to_account
+  -- first, then the status is set to CLOSED and further entries are refused
+  PROCEDURE close_account (
+    p_account_id IN NUMBER,
+    p_to_account IN NUMBER DEFAULT NULL
   );
 
   PROCEDURE snapshot_balances (p_date IN DATE DEFAULT TRUNC(SYSDATE));
@@ -81,13 +89,18 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
     p_description IN VARCHAR2 DEFAULT NULL
   ) RETURN NUMBER IS
     v_balance accounts.balance%TYPE;
+    v_status  accounts.status%TYPE;
     v_id      ledger_entries.entry_id%TYPE;
   BEGIN
     -- Lock the row so concurrent postings are applied one at a time
-    SELECT balance INTO v_balance
+    SELECT balance, status INTO v_balance, v_status
       FROM accounts
      WHERE account_id = p_account_id
        FOR UPDATE;
+
+    IF v_status <> 'ACTIVE' THEN
+      RAISE e_account_closed;
+    END IF;
 
     IF v_balance + p_amount < 0 THEN
       RAISE e_insufficient_funds;
@@ -184,6 +197,41 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
        SET balance = balance + p_amount
      WHERE account_id = p_to_account;
   END transfer_funds;
+
+  PROCEDURE close_account (
+    p_account_id IN NUMBER,
+    p_to_account IN NUMBER DEFAULT NULL
+  ) IS
+    v_status  accounts.status%TYPE;
+    v_balance accounts.balance%TYPE;
+  BEGIN
+    SELECT status, balance INTO v_status, v_balance
+      FROM accounts
+     WHERE account_id = p_account_id
+       FOR UPDATE;
+
+    IF v_status <> 'ACTIVE' THEN
+      RAISE e_account_closed;
+    END IF;
+
+    IF p_to_account IS NOT NULL THEN
+      IF p_to_account = p_account_id THEN
+        RAISE e_same_account;
+      END IF;
+      IF v_balance > 0 THEN
+        transfer_funds(p_account_id, p_to_account, v_balance,
+                       'Closing transfer');
+      END IF;
+    ELSIF v_balance <> 0 THEN
+      RAISE_APPLICATION_ERROR(-20003,
+        'Account still holds a balance, name the account to move it to');
+    END IF;
+
+    UPDATE accounts
+       SET balance = 0,
+           status = 'CLOSED'
+     WHERE account_id = p_account_id;
+  END close_account;
 
   PROCEDURE snapshot_balances (p_date IN DATE DEFAULT TRUNC(SYSDATE)) IS
   BEGIN
