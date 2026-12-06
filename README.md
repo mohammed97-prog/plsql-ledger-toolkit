@@ -18,6 +18,9 @@ checking that account balances match the ledger.
 - `transfer_funds` moves money between two accounts in one transaction, with an
   outgoing and an incoming entry. Both account rows are locked in account_id
   order so transfers in opposite directions cannot deadlock.
+- `close_account` moves any balance left to another account and marks the
+  account CLOSED. `post_entry` then refuses further entries on it with
+  `e_account_closed`.
 - `snapshot_balances` stores closing balances per day (MERGE, so it can be
   re-run safely).
 - `print_statement` prints an account statement for a date range with opening
