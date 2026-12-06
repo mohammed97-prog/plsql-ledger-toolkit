@@ -44,6 +44,17 @@ BEGIN
   END;
 
   ledger_pkg.print_statement(1, TRUNC(SYSDATE) - 1, TRUNC(SYSDATE) + 1);
+
+  -- Closing account 2 moves its balance to account 1, then refuses entries
+  ledger_pkg.close_account(2, 1);
+  DBMS_OUTPUT.PUT_LINE('Balance 1 after closing account 2: ' ||
+                       ledger_pkg.balance_on(1, SYSDATE));
+  BEGIN
+    v_id := ledger_pkg.post_entry(2, 50, 'Into a closed account');
+  EXCEPTION
+    WHEN ledger_pkg.e_account_closed THEN
+      DBMS_OUTPUT.PUT_LINE('Posting to a closed account rejected as expected');
+  END;
   ledger_pkg.period_summary(TRUNC(SYSDATE) - 1, TRUNC(SYSDATE) + 1);
   DBMS_OUTPUT.PUT_LINE('Active accounts: ' ||
                        ledger_pkg.active_accounts(TRUNC(SYSDATE) - 1,
