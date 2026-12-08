@@ -49,6 +49,16 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
     p_to          IN DATE
   );
 
+  -- Interest the range would earn, without posting it. Uses the same daily
+  -- closing balances and 365 day year as accrue_interest, so the figure it
+  -- returns is what accrue_interest would post
+  FUNCTION interest_preview (
+    p_account_id  IN NUMBER,
+    p_annual_rate IN NUMBER,
+    p_from        IN DATE,
+    p_to          IN DATE
+  ) RETURN NUMBER;
+
   -- Number of ledger entries for the account in the date range (inclusive)
   FUNCTION entry_count (
     p_account_id IN NUMBER,
@@ -333,6 +343,40 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
       );
     END IF;
   END accrue_interest;
+
+  FUNCTION interest_preview (
+    p_account_id  IN NUMBER,
+    p_annual_rate IN NUMBER,
+    p_from        IN DATE,
+    p_to          IN DATE
+  ) RETURN NUMBER IS
+    v_start    DATE := TRUNC(p_from);
+    v_end      DATE := TRUNC(p_to);
+    v_balance  daily_balances.closing_bal%TYPE;
+    v_interest NUMBER(15,4) := 0;
+  BEGIN
+    IF v_end < v_start THEN
+      RAISE_APPLICATION_ERROR(-20001, 'End date is before start date');
+    END IF;
+    IF p_annual_rate < 0 THEN
+      RAISE_APPLICATION_ERROR(-20002, 'Rate cannot be negative');
+    END IF;
+
+    FOR i IN 0 .. (v_end - v_start) LOOP
+      BEGIN
+        SELECT closing_bal INTO v_balance
+          FROM daily_balances
+         WHERE account_id = p_account_id
+           AND balance_date = v_start + i;
+      EXCEPTION
+        WHEN NO_DATA_FOUND THEN
+          RAISE e_missing_snapshot;
+      END;
+      v_interest := v_interest + v_balance * p_annual_rate / 100 / 365;
+    END LOOP;
+
+    RETURN ROUND(v_interest, 2);
+  END interest_preview;
 
   FUNCTION entry_count (
     p_account_id IN NUMBER,
