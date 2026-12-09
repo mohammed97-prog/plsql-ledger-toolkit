@@ -31,6 +31,10 @@ checking that account balances match the ledger.
 - `interest_preview` returns the interest a date range would earn without
   posting it, worked out on the same daily closing balances and 365 day year,
   so a figure quoted to a customer matches what `accrue_interest` posts.
+- `average_balance` returns the average daily closing balance over a date
+  range from the stored snapshots, which is the balance a rate tier or a
+  pricing review is worked out on. Every day in the range needs a snapshot,
+  otherwise `e_missing_snapshot` is raised, the same as `accrue_interest`.
 - `entry_count` counts the entries of an account in a date range.
 - `balance_on` returns the balance of an account at the end of a given day,
   summed from the ledger entries.
