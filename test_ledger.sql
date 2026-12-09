@@ -73,6 +73,20 @@ BEGIN
                        TO_CHAR(ledger_pkg.balance_on(1, SYSDATE) - v_balance_before,
                                'FM999999990.00'));
   DBMS_OUTPUT.PUT_LINE('Mismatches after interest: ' || ledger_pkg.reconcile);
+
+  -- The average daily balance is priced off the same snapshots
+  DBMS_OUTPUT.PUT_LINE('Average balance today: ' ||
+                       TO_CHAR(ledger_pkg.average_balance(1, TRUNC(SYSDATE),
+                                                          TRUNC(SYSDATE)),
+                               'FM999999990.00'));
+  BEGIN
+    DBMS_OUTPUT.PUT_LINE('Average over yesterday and today: ' ||
+                         ledger_pkg.average_balance(1, TRUNC(SYSDATE) - 1,
+                                                    TRUNC(SYSDATE)));
+  EXCEPTION
+    WHEN ledger_pkg.e_missing_snapshot THEN
+      DBMS_OUTPUT.PUT_LINE('Missing snapshot rejected as expected');
+  END;
 END;
 /
 
