@@ -31,6 +31,9 @@ checking that account balances match the ledger.
 - `interest_preview` returns the interest a date range would earn without
   posting it, worked out on the same daily closing balances and 365 day year,
   so a figure quoted to a customer matches what `accrue_interest` posts.
+- `largest_entry` returns the biggest single movement on an account in a date
+  range by size, which is where a review starts when an account looks out of
+  line; a range with no entry gives zero.
 - `average_balance` returns the average daily closing balance over a date
   range from the stored snapshots, which is the balance a rate tier or a
   pricing review is worked out on. Every day in the range needs a snapshot,
