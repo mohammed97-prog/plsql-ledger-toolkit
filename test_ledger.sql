@@ -14,6 +14,9 @@ BEGIN
   DBMS_OUTPUT.PUT_LINE('Entries today: ' ||
                        ledger_pkg.entry_count(1, SYSDATE, SYSDATE));
   DBMS_OUTPUT.PUT_LINE('Balance today: ' || ledger_pkg.balance_on(1, SYSDATE));
+  DBMS_OUTPUT.PUT_LINE('Largest movement today: ' ||
+                       TO_CHAR(ledger_pkg.largest_entry(1, SYSDATE, SYSDATE),
+                               'FM999999990.00'));
 
   ledger_pkg.reverse_entry(v_id);
   DBMS_OUTPUT.PUT_LINE('Mismatches after reversal: ' || ledger_pkg.reconcile);
