@@ -59,6 +59,14 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
     p_to          IN DATE
   ) RETURN NUMBER;
 
+  -- Largest single movement on the account in the date range (inclusive),
+  -- by size, as a positive amount. Zero when the range holds no entry
+  FUNCTION largest_entry (
+    p_account_id IN NUMBER,
+    p_from       IN DATE,
+    p_to         IN DATE
+  ) RETURN NUMBER;
+
   -- Average daily closing balance over the range, from the stored snapshots.
   -- Every day in the range needs a snapshot, otherwise e_missing_snapshot is
   -- raised, the same as accrue_interest
@@ -386,6 +394,25 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
 
     RETURN ROUND(v_interest, 2);
   END interest_preview;
+
+  FUNCTION largest_entry (
+    p_account_id IN NUMBER,
+    p_from       IN DATE,
+    p_to         IN DATE
+  ) RETURN NUMBER IS
+    v_amount NUMBER(15,2);
+  BEGIN
+    IF TRUNC(p_to) < TRUNC(p_from) THEN
+      RAISE_APPLICATION_ERROR(-20001, 'End date is before start date');
+    END IF;
+
+    SELECT NVL(MAX(ABS(amount)), 0) INTO v_amount
+      FROM ledger_entries
+     WHERE account_id = p_account_id
+       AND entry_date >= TRUNC(p_from)
+       AND entry_date < TRUNC(p_to) + 1;
+    RETURN v_amount;
+  END largest_entry;
 
   FUNCTION average_balance (
     p_account_id IN NUMBER,
