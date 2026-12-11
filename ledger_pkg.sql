@@ -103,6 +103,15 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
     p_to   IN DATE
   ) RETURN NUMBER;
 
+  -- Prints a trial balance for the range: money in, money out and the net
+  -- movement per account, then the totals. Money that leaves one account
+  -- arrives in another, so the returned net over every account is the amount
+  -- the ledger is out by and should be zero
+  FUNCTION print_trial_balance (
+    p_from IN DATE,
+    p_to   IN DATE
+  ) RETURN NUMBER;
+
   -- Returns the number of accounts whose stored balance differs from the ledger
   FUNCTION reconcile RETURN NUMBER;
 END ledger_pkg;
@@ -533,6 +542,46 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
        AND entry_date < TRUNC(p_to) + 1;
     RETURN v_count;
   END active_accounts;
+
+  FUNCTION print_trial_balance (
+    p_from IN DATE,
+    p_to   IN DATE
+  ) RETURN NUMBER IS
+    v_in       NUMBER := 0;
+    v_out      NUMBER := 0;
+    v_net      NUMBER := 0;
+    v_accounts NUMBER := 0;
+  BEGIN
+    FOR r IN (
+      SELECT a.account_id,
+             a.holder_name,
+             NVL(SUM(CASE WHEN l.amount > 0 THEN l.amount END), 0) AS money_in,
+             NVL(SUM(CASE WHEN l.amount < 0 THEN -l.amount END), 0) AS money_out,
+             NVL(SUM(l.amount), 0) AS net
+        FROM accounts a
+        LEFT JOIN ledger_entries l
+          ON l.account_id = a.account_id
+         AND l.entry_date >= TRUNC(p_from)
+         AND l.entry_date < TRUNC(p_to) + 1
+       GROUP BY a.account_id, a.holder_name
+       ORDER BY a.account_id
+    ) LOOP
+      v_accounts := v_accounts + 1;
+      v_in := v_in + r.money_in;
+      v_out := v_out + r.money_out;
+      v_net := v_net + r.net;
+      DBMS_OUTPUT.PUT_LINE(
+        r.account_id || ' ' || RPAD(SUBSTR(r.holder_name, 1, 24), 24) ||
+        ' in ' || TO_CHAR(r.money_in, 'FM999999990.00') ||
+        ' out ' || TO_CHAR(r.money_out, 'FM999999990.00') ||
+        ' net ' || TO_CHAR(r.net, 'FM999999990.00'));
+    END LOOP;
+    DBMS_OUTPUT.PUT_LINE('Accounts: ' || v_accounts ||
+                         ', in ' || TO_CHAR(v_in, 'FM999999990.00') ||
+                         ', out ' || TO_CHAR(v_out, 'FM999999990.00') ||
+                         ', out by ' || TO_CHAR(v_net, 'FM999999990.00'));
+    RETURN v_net;
+  END print_trial_balance;
 
   FUNCTION reconcile RETURN NUMBER IS
     v_mismatches NUMBER := 0;
