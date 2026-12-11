@@ -46,6 +46,10 @@ checking that account balances match the ledger.
   a total line at the end.
 - `active_accounts` returns the number of accounts with at least one entry in
   a date range.
+- `print_trial_balance` prints a trial balance for a date range: money in,
+  money out and the net movement per account, then the totals. Money that
+  leaves one account arrives in another, so the net over every account is what
+  the ledger is out by; it returns that figure and it should be zero.
 - `reconcile` lists accounts where the stored balance differs from the sum of
   their ledger entries and returns the count.
 
