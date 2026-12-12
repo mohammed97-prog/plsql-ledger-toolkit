@@ -76,14 +76,6 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
     p_to         IN DATE
   ) RETURN NUMBER;
 
-  -- Number of days in the range that ended with the account below zero, from
-  -- the stored daily snapshots, which is what an overdraft is charged on
-  FUNCTION days_in_overdraft (
-    p_account_id IN NUMBER,
-    p_from       IN DATE,
-    p_to         IN DATE
-  ) RETURN NUMBER;
-
   -- Number of ledger entries for the account in the date range (inclusive)
   FUNCTION entry_count (
     p_account_id IN NUMBER,
@@ -462,38 +454,6 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
 
     RETURN ROUND(v_total / v_days, 2);
   END average_balance;
-
-  FUNCTION days_in_overdraft (
-    p_account_id IN NUMBER,
-    p_from       IN DATE,
-    p_to         IN DATE
-  ) RETURN NUMBER IS
-    v_start  DATE := TRUNC(p_from);
-    v_end    DATE := TRUNC(p_to);
-    v_balance daily_balances.closing_bal%TYPE;
-    v_days   PLS_INTEGER := 0;
-  BEGIN
-    IF v_end < v_start THEN
-      RAISE_APPLICATION_ERROR(-20001, 'End date is before start date');
-    END IF;
-
-    FOR i IN 0 .. (v_end - v_start) LOOP
-      BEGIN
-        SELECT closing_bal INTO v_balance
-          FROM daily_balances
-         WHERE account_id = p_account_id
-           AND balance_date = v_start + i;
-      EXCEPTION
-        WHEN NO_DATA_FOUND THEN
-          RAISE e_missing_snapshot;
-      END;
-      IF v_balance < 0 THEN
-        v_days := v_days + 1;
-      END IF;
-    END LOOP;
-
-    RETURN v_days;
-  END days_in_overdraft;
 
   FUNCTION entry_count (
     p_account_id IN NUMBER,
