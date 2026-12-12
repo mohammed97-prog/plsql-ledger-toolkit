@@ -38,11 +38,6 @@ checking that account balances match the ledger.
   range from the stored snapshots, which is the balance a rate tier or a
   pricing review is worked out on. Every day in the range needs a snapshot,
   otherwise `e_missing_snapshot` is raised, the same as `accrue_interest`.
-- `days_in_overdraft` counts the days in a date range that ended with the
-  account below zero, from the stored daily snapshots, which is the count an
-  overdraft charge is worked out on. Like `average_balance` it needs a snapshot
-  for every day in the range and raises `e_missing_snapshot` when one is
-  missing.
 - `entry_count` counts the entries of an account in a date range.
 - `balance_on` returns the balance of an account at the end of a given day,
   summed from the ledger entries.
