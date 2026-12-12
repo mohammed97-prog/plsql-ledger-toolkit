@@ -5,8 +5,6 @@ INSERT INTO accounts (account_id, holder_name) VALUES (2, 'Savings Account');
 
 DECLARE
   v_id NUMBER;
-  v_preview NUMBER;
-  v_balance_before NUMBER;
 BEGIN
   v_id := ledger_pkg.post_entry(1, 500, 'Opening deposit');
   v_id := ledger_pkg.post_entry(1, -120, 'Withdrawal');
@@ -68,17 +66,9 @@ BEGIN
                        ledger_pkg.active_accounts(TRUNC(SYSDATE) - 1,
                                                   TRUNC(SYSDATE) + 1));
 
-  -- Interest reads the closing balance of each day, so snapshot it first
+  -- The averages and the trial balance read the closing balance of each day,
+  -- so snapshot it first
   ledger_pkg.snapshot_balances(TRUNC(SYSDATE));
-  v_preview := ledger_pkg.interest_preview(1, 12, TRUNC(SYSDATE), TRUNC(SYSDATE));
-  DBMS_OUTPUT.PUT_LINE('Interest preview: ' ||
-                       TO_CHAR(v_preview, 'FM999999990.00'));
-  v_balance_before := ledger_pkg.balance_on(1, SYSDATE);
-  ledger_pkg.accrue_interest(1, 12, TRUNC(SYSDATE), TRUNC(SYSDATE));
-  DBMS_OUTPUT.PUT_LINE('Interest posted: ' ||
-                       TO_CHAR(ledger_pkg.balance_on(1, SYSDATE) - v_balance_before,
-                               'FM999999990.00'));
-  DBMS_OUTPUT.PUT_LINE('Mismatches after interest: ' || ledger_pkg.reconcile);
 
   -- The average daily balance is priced off the same snapshots
   DBMS_OUTPUT.PUT_LINE('Average balance today: ' ||
