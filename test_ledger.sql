@@ -22,6 +22,8 @@ BEGIN
   DBMS_OUTPUT.PUT_LINE('Mismatches after reversal: ' || ledger_pkg.reconcile);
 
   ledger_pkg.transfer_funds(1, 2, 100, 'Move to savings');
+  DBMS_OUTPUT.PUT_LINE('Days in overdraft today: ' ||
+                       ledger_pkg.days_in_overdraft(1, SYSDATE, SYSDATE));
   DBMS_OUTPUT.PUT_LINE('Trial balance for today, out by: ' ||
                        TO_CHAR(ledger_pkg.print_trial_balance(SYSDATE, SYSDATE),
                                'FM999999990.00'));
