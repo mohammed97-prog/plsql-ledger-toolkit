@@ -25,19 +25,13 @@ checking that account balances match the ledger.
   re-run safely).
 - `print_statement` prints an account statement for a date range with opening
   balance, a running balance per entry and totals, via DBMS_OUTPUT.
-- `accrue_interest` posts simple interest for a date range from the closing
-  balance stored for each day, using a 365 day year. Every day in the range
-  needs a snapshot, otherwise `e_missing_snapshot` is raised.
-- `interest_preview` returns the interest a date range would earn without
-  posting it, worked out on the same daily closing balances and 365 day year,
-  so a figure quoted to a customer matches what `accrue_interest` posts.
 - `largest_entry` returns the biggest single movement on an account in a date
   range by size, which is where a review starts when an account looks out of
   line; a range with no entry gives zero.
 - `average_balance` returns the average daily closing balance over a date
-  range from the stored snapshots, which is the balance a rate tier or a
-  pricing review is worked out on. Every day in the range needs a snapshot,
-  otherwise `e_missing_snapshot` is raised, the same as `accrue_interest`.
+  range from the stored snapshots, which is the balance a pricing review is
+  worked out on. Every day in the range needs a snapshot, otherwise
+  `e_missing_snapshot` is raised.
 - `entry_count` counts the entries of an account in a date range.
 - `balance_on` returns the balance of an account at the end of a given day,
   summed from the ledger entries.
