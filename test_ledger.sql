@@ -62,6 +62,7 @@ BEGIN
       DBMS_OUTPUT.PUT_LINE('Posting to a closed account rejected as expected');
   END;
   ledger_pkg.period_summary(TRUNC(SYSDATE) - 1, TRUNC(SYSDATE) + 1);
+  ledger_pkg.print_account_list;
   DBMS_OUTPUT.PUT_LINE('Active accounts: ' ||
                        ledger_pkg.active_accounts(TRUNC(SYSDATE) - 1,
                                                   TRUNC(SYSDATE) + 1));
