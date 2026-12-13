@@ -93,6 +93,11 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
     p_to   IN DATE
   ) RETURN NUMBER;
 
+  -- Prints every account with its holder, its status, its stored balance and
+  -- how many entries it carries, with a total line. The first page of any
+  -- review: what the bank holds and where the movement is
+  PROCEDURE print_account_list;
+
   -- Returns the number of accounts whose stored balance differs from the ledger
   FUNCTION reconcile RETURN NUMBER;
 END ledger_pkg;
@@ -491,6 +496,33 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
                          ', out by ' || TO_CHAR(v_net, 'FM999999990.00'));
     RETURN v_net;
   END print_trial_balance;
+
+  PROCEDURE print_account_list IS
+    v_accounts NUMBER := 0;
+    v_balance  NUMBER(15,2) := 0;
+  BEGIN
+    FOR r IN (
+      SELECT a.account_id,
+             a.holder_name,
+             a.status,
+             a.balance,
+             COUNT(l.entry_id) AS entries
+        FROM accounts a
+        LEFT JOIN ledger_entries l ON l.account_id = a.account_id
+       GROUP BY a.account_id, a.holder_name, a.status, a.balance
+       ORDER BY a.account_id
+    ) LOOP
+      v_accounts := v_accounts + 1;
+      v_balance := v_balance + r.balance;
+      DBMS_OUTPUT.PUT_LINE(
+        r.account_id || ' ' || RPAD(SUBSTR(r.holder_name, 1, 24), 24) ||
+        ' ' || RPAD(r.status, 7) ||
+        ' balance ' || TO_CHAR(r.balance, 'FM999999990.00') ||
+        ' entries ' || r.entries);
+    END LOOP;
+    DBMS_OUTPUT.PUT_LINE('Accounts: ' || v_accounts ||
+                         ', balance ' || TO_CHAR(v_balance, 'FM999999990.00'));
+  END print_account_list;
 
   FUNCTION reconcile RETURN NUMBER IS
     v_mismatches NUMBER := 0;
