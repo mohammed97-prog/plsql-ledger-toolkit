@@ -44,6 +44,9 @@ checking that account balances match the ledger.
   money out and the net movement per account, then the totals. Money that
   leaves one account arrives in another, so the net over every account is what
   the ledger is out by; it returns that figure and it should be zero.
+- `print_account_list` prints every account with its holder, status, stored
+  balance and entry count, then the number of accounts and the total balance:
+  the first page of any review.
 - `reconcile` lists accounts where the stored balance differs from the sum of
   their ledger entries and returns the count.
 
