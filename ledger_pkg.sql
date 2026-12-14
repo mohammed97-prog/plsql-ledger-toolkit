@@ -70,6 +70,15 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
     p_date       IN DATE
   ) RETURN NUMBER;
 
+  -- Net movement of the account over the date range (inclusive): credits
+  -- less debits, so a positive figure means the account grew and a negative
+  -- one means it shrank. Reads the entries, not the stored balance
+  FUNCTION net_flow (
+    p_account_id IN NUMBER,
+    p_from       IN DATE,
+    p_to         IN DATE
+  ) RETURN NUMBER;
+
   -- Prints the movement of every account over the date range (inclusive):
   -- number of entries, money in, money out and the net change, with a total
   -- line at the end
@@ -396,6 +405,26 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
        AND entry_date < TRUNC(p_date) + 1;
     RETURN v_balance;
   END balance_on;
+
+  FUNCTION net_flow (
+    p_account_id IN NUMBER,
+    p_from       IN DATE,
+    p_to         IN DATE
+  ) RETURN NUMBER IS
+    v_net NUMBER(15,2);
+  BEGIN
+    IF TRUNC(p_to) < TRUNC(p_from) THEN
+      RAISE_APPLICATION_ERROR(-20001, 'End date is before start date');
+    END IF;
+
+    SELECT NVL(SUM(amount), 0) INTO v_net
+      FROM ledger_entries
+     WHERE account_id = p_account_id
+       AND entry_date >= TRUNC(p_from)
+       AND entry_date < TRUNC(p_to) + 1;
+
+    RETURN v_net;
+  END net_flow;
 
   PROCEDURE period_summary (
     p_from IN DATE,
