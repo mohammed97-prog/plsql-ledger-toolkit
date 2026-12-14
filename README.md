@@ -35,6 +35,10 @@ checking that account balances match the ledger.
 - `entry_count` counts the entries of an account in a date range.
 - `balance_on` returns the balance of an account at the end of a given day,
   summed from the ledger entries.
+- `net_flow` returns the net movement of one account over a date range:
+  credits less debits, read from the ledger entries. A positive figure means
+  the account grew, a negative one means it shrank, and a range with no entry
+  gives zero.
 - `period_summary` prints the movement of every account over a date range:
   number of entries, money in, money out and the net change per account, with
   a total line at the end.
