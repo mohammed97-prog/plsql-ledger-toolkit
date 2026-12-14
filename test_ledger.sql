@@ -67,6 +67,12 @@ BEGIN
                        ledger_pkg.active_accounts(TRUNC(SYSDATE) - 1,
                                                   TRUNC(SYSDATE) + 1));
 
+  -- Net movement of one account over the range: credits less debits
+  DBMS_OUTPUT.PUT_LINE('Net flow today: ' ||
+                       TO_CHAR(ledger_pkg.net_flow(1, TRUNC(SYSDATE),
+                                                   TRUNC(SYSDATE)),
+                               'FM999999990.00'));
+
   -- The averages and the trial balance read the closing balance of each day,
   -- so snapshot it first
   ledger_pkg.snapshot_balances(TRUNC(SYSDATE));
