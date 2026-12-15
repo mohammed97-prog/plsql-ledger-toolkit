@@ -70,6 +70,14 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
     p_date       IN DATE
   ) RETURN NUMBER;
 
+  -- The day the account carries the most ledger entries, counting every
+  -- entry it has. Ties go to the earlier day. Returns NULL when the account
+  -- has no entry at all, so an idle account can be told from one that was
+  -- busy on a single day
+  FUNCTION busiest_day (
+    p_account_id IN NUMBER
+  ) RETURN DATE;
+
   -- Net movement of the account over the date range (inclusive): credits
   -- less debits, so a positive figure means the account grew and a negative
   -- one means it shrank. Reads the entries, not the stored balance
@@ -405,6 +413,28 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
        AND entry_date < TRUNC(p_date) + 1;
     RETURN v_balance;
   END balance_on;
+
+  FUNCTION busiest_day (
+    p_account_id IN NUMBER
+  ) RETURN DATE IS
+    v_day DATE;
+  BEGIN
+    SELECT entry_day INTO v_day
+      FROM (
+        SELECT TRUNC(entry_date) AS entry_day,
+               COUNT(*) AS entry_cnt
+          FROM ledger_entries
+         WHERE account_id = p_account_id
+         GROUP BY TRUNC(entry_date)
+         ORDER BY COUNT(*) DESC, TRUNC(entry_date)
+      )
+     WHERE ROWNUM = 1;
+
+    RETURN v_day;
+  EXCEPTION
+    WHEN NO_DATA_FOUND THEN
+      RETURN NULL;
+  END busiest_day;
 
   FUNCTION net_flow (
     p_account_id IN NUMBER,
