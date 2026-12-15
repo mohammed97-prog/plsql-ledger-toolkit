@@ -67,6 +67,14 @@ BEGIN
                        ledger_pkg.active_accounts(TRUNC(SYSDATE) - 1,
                                                   TRUNC(SYSDATE) + 1));
 
+  -- The busiest day of an account, and a blank line for one with no entries
+  DBMS_OUTPUT.PUT_LINE('Busiest day for account 1: ' ||
+                       NVL(TO_CHAR(ledger_pkg.busiest_day(1),
+                                   'YYYY-MM-DD'), 'none'));
+  DBMS_OUTPUT.PUT_LINE('Busiest day for account 999: ' ||
+                       NVL(TO_CHAR(ledger_pkg.busiest_day(999),
+                                   'YYYY-MM-DD'), 'none'));
+
   -- Net movement of one account over the range: credits less debits
   DBMS_OUTPUT.PUT_LINE('Net flow today: ' ||
                        TO_CHAR(ledger_pkg.net_flow(1, TRUNC(SYSDATE),
