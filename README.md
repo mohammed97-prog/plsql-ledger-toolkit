@@ -35,6 +35,10 @@ checking that account balances match the ledger.
 - `entry_count` counts the entries of an account in a date range.
 - `balance_on` returns the balance of an account at the end of a given day,
   summed from the ledger entries.
+- `busiest_day` returns the day an account carries the most ledger entries,
+  with ties going to the earlier day, and null when the account has no entry.
+  It says where to look first when an account is flagged: one busy day reads
+  very differently from a steady month.
 - `net_flow` returns the net movement of one account over a date range:
   credits less debits, read from the ledger entries. A positive figure means
   the account grew, a negative one means it shrank, and a range with no entry
