@@ -70,6 +70,15 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
     p_date       IN DATE
   ) RETURN NUMBER;
 
+  -- Lowest running balance of the account over the date range (inclusive),
+  -- carried from the entries before the range. Returns NULL when the range
+  -- holds no entry, so a quiet period is not read as a zero balance
+  FUNCTION lowest_balance (
+    p_account_id IN NUMBER,
+    p_from       IN DATE,
+    p_to         IN DATE
+  ) RETURN NUMBER;
+
   -- The day the account carries the most ledger entries, counting every
   -- entry it has. Ties go to the earlier day. Returns NULL when the account
   -- has no entry at all, so an idle account can be told from one that was
@@ -413,6 +422,35 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
        AND entry_date < TRUNC(p_date) + 1;
     RETURN v_balance;
   END balance_on;
+
+  FUNCTION lowest_balance (
+    p_account_id IN NUMBER,
+    p_from       IN DATE,
+    p_to         IN DATE
+  ) RETURN NUMBER IS
+    v_low NUMBER(15,2);
+  BEGIN
+    IF TRUNC(p_to) < TRUNC(p_from) THEN
+      RAISE_APPLICATION_ERROR(-20001, 'End date is before start date');
+    END IF;
+
+    SELECT MIN(running) INTO v_low
+      FROM (
+        SELECT running
+          FROM (
+            SELECT entry_date,
+                   SUM(amount) OVER (ORDER BY entry_date, entry_id
+                                     ROWS BETWEEN UNBOUNDED PRECEDING
+                                              AND CURRENT ROW) AS running
+              FROM ledger_entries
+             WHERE account_id = p_account_id
+               AND entry_date < TRUNC(p_to) + 1
+          )
+         WHERE entry_date >= TRUNC(p_from)
+      );
+
+    RETURN v_low;
+  END lowest_balance;
 
   FUNCTION busiest_day (
     p_account_id IN NUMBER
