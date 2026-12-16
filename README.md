@@ -35,6 +35,10 @@ checking that account balances match the ledger.
 - `entry_count` counts the entries of an account in a date range.
 - `balance_on` returns the balance of an account at the end of a given day,
   summed from the ledger entries.
+- `lowest_balance` returns the lowest running balance an account reached over
+  a date range, carried from the entries before it, and null when the range
+  holds no entry. It answers what a statement leaves open: did this account
+  ever go below zero, and by how much.
 - `busiest_day` returns the day an account carries the most ledger entries,
   with ties going to the earlier day, and null when the account has no entry.
   It says where to look first when an account is flagged: one busy day reads
