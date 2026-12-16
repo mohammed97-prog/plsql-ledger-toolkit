@@ -67,6 +67,17 @@ BEGIN
                        ledger_pkg.active_accounts(TRUNC(SYSDATE) - 1,
                                                   TRUNC(SYSDATE) + 1));
 
+  -- The lowest running balance over the range, and nothing for an account
+  -- with no entry in it
+  DBMS_OUTPUT.PUT_LINE('Lowest balance today: ' ||
+                       NVL(TO_CHAR(ledger_pkg.lowest_balance(1, TRUNC(SYSDATE),
+                                                             TRUNC(SYSDATE)),
+                                   'FM999999990.00'), 'none'));
+  DBMS_OUTPUT.PUT_LINE('Lowest balance for account 999: ' ||
+                       NVL(TO_CHAR(ledger_pkg.lowest_balance(999, TRUNC(SYSDATE),
+                                                             TRUNC(SYSDATE)),
+                                   'FM999999990.00'), 'none'));
+
   -- The busiest day of an account, and a blank line for one with no entries
   DBMS_OUTPUT.PUT_LINE('Busiest day for account 1: ' ||
                        NVL(TO_CHAR(ledger_pkg.busiest_day(1),
