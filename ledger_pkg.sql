@@ -70,6 +70,15 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
     p_date       IN DATE
   ) RETURN NUMBER;
 
+  -- Prints the largest entries of one account, biggest first, up to p_count
+  -- rows, with the date, the amount and the description, then the total of the
+  -- rows printed. This is the page a reviewer reads first: the few entries
+  -- that moved the account most
+  PROCEDURE print_top_entries (
+    p_account_id IN NUMBER,
+    p_count      IN NUMBER DEFAULT 5
+  );
+
   -- Lowest running balance of the account over the date range (inclusive),
   -- carried from the entries before the range. Returns NULL when the range
   -- holds no entry, so a quiet period is not read as a zero balance
@@ -422,6 +431,43 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
        AND entry_date < TRUNC(p_date) + 1;
     RETURN v_balance;
   END balance_on;
+
+  PROCEDURE print_top_entries (
+    p_account_id IN NUMBER,
+    p_count      IN NUMBER DEFAULT 5
+  ) IS
+    v_total NUMBER(15,2) := 0;
+    v_rows  NUMBER := 0;
+  BEGIN
+    IF p_count IS NULL OR p_count <= 0 THEN
+      RAISE_APPLICATION_ERROR(-20002, 'The number of entries must be above zero');
+    END IF;
+
+    DBMS_OUTPUT.PUT_LINE('Largest entries of account ' || p_account_id);
+    DBMS_OUTPUT.PUT_LINE('Date              Amount  Description');
+
+    FOR r IN (
+      SELECT entry_date, amount, description
+        FROM ledger_entries
+       WHERE account_id = p_account_id
+       ORDER BY ABS(amount) DESC, entry_date
+    ) LOOP
+      EXIT WHEN v_rows >= p_count;
+      DBMS_OUTPUT.PUT_LINE(
+        TO_CHAR(r.entry_date, 'YYYY-MM-DD') || '  ' ||
+        LPAD(TO_CHAR(r.amount, 'FM999999990.00'), 13) || '  ' ||
+        SUBSTR(NVL(r.description, '-'), 1, 60));
+      v_total := v_total + r.amount;
+      v_rows := v_rows + 1;
+    END LOOP;
+
+    IF v_rows = 0 THEN
+      DBMS_OUTPUT.PUT_LINE('No entries');
+    ELSE
+      DBMS_OUTPUT.PUT_LINE('Total of the ' || v_rows || ' entries: ' ||
+                           TO_CHAR(v_total, 'FM999999990.00'));
+    END IF;
+  END print_top_entries;
 
   FUNCTION lowest_balance (
     p_account_id IN NUMBER,
