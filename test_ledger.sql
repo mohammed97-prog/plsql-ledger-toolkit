@@ -67,6 +67,11 @@ BEGIN
                        ledger_pkg.active_accounts(TRUNC(SYSDATE) - 1,
                                                   TRUNC(SYSDATE) + 1));
 
+  -- The largest entries of one account, and the empty answer for an account
+  -- with none
+  ledger_pkg.print_top_entries(1, 3);
+  ledger_pkg.print_top_entries(999);
+
   -- The lowest running balance over the range, and nothing for an account
   -- with no entry in it
   DBMS_OUTPUT.PUT_LINE('Lowest balance today: ' ||
