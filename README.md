@@ -35,6 +35,10 @@ checking that account balances match the ledger.
 - `entry_count` counts the entries of an account in a date range.
 - `balance_on` returns the balance of an account at the end of a given day,
   summed from the ledger entries.
+- `print_balance_history` prints the closing balance of an account for every
+  day in a range that carries an entry, oldest first, with that day's movement
+  and the running balance, starting from the balance before the range. Quiet
+  days are left out rather than printed as repeats.
 - `print_top_entries` prints the largest entries of one account, biggest
   first, up to the number asked for, with the date, the amount and the
   description, then the total of the rows printed. It is the page a reviewer
