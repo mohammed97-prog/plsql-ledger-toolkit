@@ -67,6 +67,9 @@ BEGIN
                        ledger_pkg.active_accounts(TRUNC(SYSDATE) - 1,
                                                   TRUNC(SYSDATE) + 1));
 
+  -- The day by day balance history of one account over the range
+  ledger_pkg.print_balance_history(1, TRUNC(SYSDATE) - 1, TRUNC(SYSDATE));
+
   -- The largest entries of one account, and the empty answer for an account
   -- with none
   ledger_pkg.print_top_entries(1, 3);
