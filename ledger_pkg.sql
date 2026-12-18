@@ -70,6 +70,15 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
     p_date       IN DATE
   ) RETURN NUMBER;
 
+  -- Prints the closing balance of the account for every day in the range that
+  -- carries an entry, oldest first, with the movement of that day and the
+  -- running balance. Quiet days are left out rather than printed as repeats
+  PROCEDURE print_balance_history (
+    p_account_id IN NUMBER,
+    p_from       IN DATE,
+    p_to         IN DATE
+  );
+
   -- Prints the largest entries of one account, biggest first, up to p_count
   -- rows, with the date, the amount and the description, then the total of the
   -- rows printed. This is the page a reviewer reads first: the few entries
@@ -431,6 +440,51 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
        AND entry_date < TRUNC(p_date) + 1;
     RETURN v_balance;
   END balance_on;
+
+  PROCEDURE print_balance_history (
+    p_account_id IN NUMBER,
+    p_from       IN DATE,
+    p_to         IN DATE
+  ) IS
+    v_running NUMBER(15,2) := 0;
+    v_rows    NUMBER := 0;
+  BEGIN
+    IF TRUNC(p_to) < TRUNC(p_from) THEN
+      RAISE_APPLICATION_ERROR(-20001, 'End date is before start date');
+    END IF;
+
+    -- Everything before the range sets the opening figure.
+    SELECT NVL(SUM(amount), 0) INTO v_running
+      FROM ledger_entries
+     WHERE account_id = p_account_id
+       AND entry_date < TRUNC(p_from);
+
+    DBMS_OUTPUT.PUT_LINE('Balance history of account ' || p_account_id ||
+                         ' from ' || TO_CHAR(TRUNC(p_from), 'YYYY-MM-DD') ||
+                         ' to ' || TO_CHAR(TRUNC(p_to), 'YYYY-MM-DD'));
+    DBMS_OUTPUT.PUT_LINE('Date              Movement         Balance');
+
+    FOR r IN (
+      SELECT TRUNC(entry_date) AS entry_day, SUM(amount) AS movement
+        FROM ledger_entries
+       WHERE account_id = p_account_id
+         AND entry_date >= TRUNC(p_from)
+         AND entry_date < TRUNC(p_to) + 1
+       GROUP BY TRUNC(entry_date)
+       ORDER BY TRUNC(entry_date)
+    ) LOOP
+      v_running := v_running + r.movement;
+      DBMS_OUTPUT.PUT_LINE(
+        TO_CHAR(r.entry_day, 'YYYY-MM-DD') || '  ' ||
+        LPAD(TO_CHAR(r.movement, 'FM999999990.00'), 13) || '  ' ||
+        LPAD(TO_CHAR(v_running, 'FM999999990.00'), 13));
+      v_rows := v_rows + 1;
+    END LOOP;
+
+    IF v_rows = 0 THEN
+      DBMS_OUTPUT.PUT_LINE('No entries in the range');
+    END IF;
+  END print_balance_history;
 
   PROCEDURE print_top_entries (
     p_account_id IN NUMBER,
