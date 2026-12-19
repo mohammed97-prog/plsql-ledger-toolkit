@@ -67,6 +67,11 @@ BEGIN
                        ledger_pkg.active_accounts(TRUNC(SYSDATE) - 1,
                                                   TRUNC(SYSDATE) + 1));
 
+  -- Every account whose stored balance disagrees with its entries, then the
+  -- count the reconcile function returns for the same data
+  ledger_pkg.print_reconciliation;
+  DBMS_OUTPUT.PUT_LINE('Reconcile count: ' || ledger_pkg.reconcile);
+
   -- The day by day balance history of one account over the range
   ledger_pkg.print_balance_history(1, TRUNC(SYSDATE) - 1, TRUNC(SYSDATE));
 
