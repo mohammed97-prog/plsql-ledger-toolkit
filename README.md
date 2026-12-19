@@ -67,6 +67,9 @@ checking that account balances match the ledger.
 - `print_account_list` prints every account with its holder, status, stored
   balance and entry count, then the number of accounts and the total balance:
   the first page of any review.
+- `print_reconciliation` prints the same disagreement with the figures: the
+  account, its stored balance, the ledger total and the difference, then a
+  count line, which is the page to hand to whoever fixes it.
 - `reconcile` lists accounts where the stored balance differs from the sum of
   their ledger entries and returns the count.
 
