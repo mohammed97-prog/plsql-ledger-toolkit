@@ -70,6 +70,12 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
     p_date       IN DATE
   ) RETURN NUMBER;
 
+  -- Prints every account whose stored balance differs from the sum of its
+  -- ledger entries, with both figures and the difference, then a count line.
+  -- reconcile returns the same count without the detail; this is the page to
+  -- hand to whoever has to fix it
+  PROCEDURE print_reconciliation;
+
   -- Prints the closing balance of the account for every day in the range that
   -- carries an entry, oldest first, with the movement of that day and the
   -- running balance. Quiet days are left out rather than printed as repeats
@@ -720,6 +726,36 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
     DBMS_OUTPUT.PUT_LINE('Accounts: ' || v_accounts ||
                          ', balance ' || TO_CHAR(v_balance, 'FM999999990.00'));
   END print_account_list;
+
+  PROCEDURE print_reconciliation IS
+    v_rows NUMBER := 0;
+  BEGIN
+    DBMS_OUTPUT.PUT_LINE('Account        Stored         Ledger     Difference');
+
+    FOR r IN (
+      SELECT a.account_id,
+             a.balance AS stored,
+             NVL(SUM(l.amount), 0) AS ledger
+        FROM accounts a
+        LEFT JOIN ledger_entries l ON l.account_id = a.account_id
+       GROUP BY a.account_id, a.balance
+      HAVING a.balance <> NVL(SUM(l.amount), 0)
+       ORDER BY a.account_id
+    ) LOOP
+      DBMS_OUTPUT.PUT_LINE(
+        RPAD(TO_CHAR(r.account_id), 9) || '  ' ||
+        LPAD(TO_CHAR(r.stored, 'FM999999990.00'), 13) || '  ' ||
+        LPAD(TO_CHAR(r.ledger, 'FM999999990.00'), 13) || '  ' ||
+        LPAD(TO_CHAR(r.stored - r.ledger, 'FM999999990.00'), 13));
+      v_rows := v_rows + 1;
+    END LOOP;
+
+    IF v_rows = 0 THEN
+      DBMS_OUTPUT.PUT_LINE('Every account agrees with its ledger');
+    ELSE
+      DBMS_OUTPUT.PUT_LINE(v_rows || ' account(s) do not agree with the ledger');
+    END IF;
+  END print_reconciliation;
 
   FUNCTION reconcile RETURN NUMBER IS
     v_mismatches NUMBER := 0;
