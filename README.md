@@ -67,6 +67,10 @@ checking that account balances match the ledger.
 - `print_account_list` prints every account with its holder, status, stored
   balance and entry count, then the number of accounts and the total balance:
   the first page of any review.
+- `print_aged_balances` prints every account with the date of its last entry
+  and how many days before the date asked for that was, oldest first, then a
+  count: the dormancy page a branch review asks for before it closes anything.
+  An account with no entry at all shows never.
 - `print_reconciliation` prints the same disagreement with the figures: the
   account, its stored balance, the ledger total and the difference, then a
   count line, which is the page to hand to whoever fixes it.
