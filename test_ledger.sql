@@ -67,6 +67,9 @@ BEGIN
                        ledger_pkg.active_accounts(TRUNC(SYSDATE) - 1,
                                                   TRUNC(SYSDATE) + 1));
 
+  -- How long each account has been quiet, as at today
+  ledger_pkg.print_aged_balances(TRUNC(SYSDATE));
+
   -- Every account whose stored balance disagrees with its entries, then the
   -- count the reconcile function returns for the same data
   ledger_pkg.print_reconciliation;
