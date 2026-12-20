@@ -70,6 +70,14 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
     p_date       IN DATE
   ) RETURN NUMBER;
 
+  -- Prints every account with the date of its last entry and how many days
+  -- before p_as_of that was, oldest first, then a count line. It is the
+  -- dormancy page: which accounts have gone quiet, and for how long, which is
+  -- what a branch review asks for before it closes anything
+  PROCEDURE print_aged_balances (
+    p_as_of IN DATE DEFAULT TRUNC(SYSDATE)
+  );
+
   -- Prints every account whose stored balance differs from the sum of its
   -- ledger entries, with both figures and the difference, then a count line.
   -- reconcile returns the same count without the detail; this is the page to
@@ -726,6 +734,35 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
     DBMS_OUTPUT.PUT_LINE('Accounts: ' || v_accounts ||
                          ', balance ' || TO_CHAR(v_balance, 'FM999999990.00'));
   END print_account_list;
+
+  PROCEDURE print_aged_balances (
+    p_as_of IN DATE DEFAULT TRUNC(SYSDATE)
+  ) IS
+    v_rows NUMBER := 0;
+  BEGIN
+    DBMS_OUTPUT.PUT_LINE('Dormancy at ' || TO_CHAR(TRUNC(p_as_of), 'YYYY-MM-DD'));
+    DBMS_OUTPUT.PUT_LINE('Account  Last entry     Days  Status');
+
+    FOR r IN (
+      SELECT a.account_id,
+             a.status,
+             MAX(l.entry_date) AS last_entry,
+             TRUNC(p_as_of) - TRUNC(MAX(l.entry_date)) AS days_quiet
+        FROM accounts a
+        LEFT JOIN ledger_entries l ON l.account_id = a.account_id
+       GROUP BY a.account_id, a.status
+       ORDER BY MAX(l.entry_date) NULLS FIRST, a.account_id
+    ) LOOP
+      DBMS_OUTPUT.PUT_LINE(
+        RPAD(TO_CHAR(r.account_id), 7) || '  ' ||
+        RPAD(NVL(TO_CHAR(r.last_entry, 'YYYY-MM-DD'), 'never'), 12) || '  ' ||
+        LPAD(NVL(TO_CHAR(r.days_quiet), '-'), 5) || '  ' ||
+        r.status);
+      v_rows := v_rows + 1;
+    END LOOP;
+
+    DBMS_OUTPUT.PUT_LINE(v_rows || ' account(s)');
+  END print_aged_balances;
 
   PROCEDURE print_reconciliation IS
     v_rows NUMBER := 0;
