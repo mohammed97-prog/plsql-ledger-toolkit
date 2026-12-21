@@ -71,6 +71,11 @@ checking that account balances match the ledger.
   and how many days before the date asked for that was, oldest first, then a
   count: the dormancy page a branch review asks for before it closes anything.
   An account with no entry at all shows never.
+- `print_reversal_issues` prints the reversals that do not hold together: an
+  entry reversing one that is not in the ledger, one reversing an entry on
+  another account, and an entry reversed more than once, each with the reason,
+  then a count line. Pass an account to look at one account only. The ledger
+  keeps the link itself, so the ledger is where the check belongs.
 - `print_reconciliation` prints the same disagreement with the figures: the
   account, its stored balance, the ledger total and the difference, then a
   count line, which is the page to hand to whoever fixes it.
