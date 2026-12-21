@@ -156,6 +156,14 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
   -- review: what the bank holds and where the movement is
   PROCEDURE print_account_list;
 
+  -- Prints the entries that reverse another entry where the reversal does not
+  -- hold together: the entry reversed is not in the ledger, it belongs to
+  -- another account, or it was reversed more than once. The count is the last
+  -- line. Pass an account to look at one account only
+  PROCEDURE print_reversal_issues (
+    p_account_id IN NUMBER DEFAULT NULL
+  );
+
   -- Returns the number of accounts whose stored balance differs from the ledger
   FUNCTION reconcile RETURN NUMBER;
 END ledger_pkg;
@@ -811,6 +819,58 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
     END LOOP;
     RETURN v_mismatches;
   END reconcile;
+
+  PROCEDURE print_reversal_issues (p_account_id IN NUMBER DEFAULT NULL) IS
+    v_parent_account ledger_entries.account_id%TYPE;
+    v_reversals      NUMBER;
+    v_first_reversal NUMBER;
+    v_issues         NUMBER := 0;
+  BEGIN
+    DBMS_OUTPUT.PUT_LINE(
+      'Reversal issues' ||
+      CASE WHEN p_account_id IS NULL THEN ''
+           ELSE ' for account ' || p_account_id
+      END || ':');
+    FOR r IN (
+      SELECT e.entry_id, e.account_id, e.reversal_of
+        FROM ledger_entries e
+       WHERE e.reversal_of IS NOT NULL
+         AND (p_account_id IS NULL OR e.account_id = p_account_id)
+       ORDER BY e.entry_id
+    ) LOOP
+      v_parent_account := NULL;
+      BEGIN
+        SELECT account_id INTO v_parent_account
+          FROM ledger_entries
+         WHERE entry_id = r.reversal_of;
+      EXCEPTION
+        WHEN NO_DATA_FOUND THEN
+          v_parent_account := NULL;
+      END;
+      IF v_parent_account IS NULL THEN
+        DBMS_OUTPUT.PUT_LINE('  entry ' || r.entry_id ||
+          ': reverses entry ' || r.reversal_of ||
+          ', which is not in the ledger');
+        v_issues := v_issues + 1;
+      ELSIF v_parent_account <> r.account_id THEN
+        DBMS_OUTPUT.PUT_LINE('  entry ' || r.entry_id ||
+          ': reverses entry ' || r.reversal_of || ' on account ' ||
+          v_parent_account || ', not on account ' || r.account_id);
+        v_issues := v_issues + 1;
+      ELSE
+        SELECT COUNT(*), MIN(entry_id)
+          INTO v_reversals, v_first_reversal
+          FROM ledger_entries
+         WHERE reversal_of = r.reversal_of;
+        IF v_reversals > 1 AND r.entry_id = v_first_reversal THEN
+          DBMS_OUTPUT.PUT_LINE('  entry ' || r.reversal_of || ': reversed ' ||
+            v_reversals || ' times');
+          v_issues := v_issues + 1;
+        END IF;
+      END IF;
+    END LOOP;
+    DBMS_OUTPUT.PUT_LINE('  ' || v_issues || ' reversal issue(s)');
+  END print_reversal_issues;
 
 END ledger_pkg;
 /
