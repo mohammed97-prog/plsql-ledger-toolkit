@@ -156,6 +156,15 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
   -- review: what the bank holds and where the movement is
   PROCEDURE print_account_list;
 
+  -- Prints the entries that carry no description, oldest first, with the
+  -- account, the date and the amount, then a count. Every posting needs a
+  -- narration for the customer to read and for an auditor to follow, so an
+  -- entry without one is a defect to correct rather than a blank to fill in
+  -- later. Pass an account to look at one account only
+  PROCEDURE print_entries_without_description (
+    p_account_id IN NUMBER DEFAULT NULL
+  );
+
   -- Prints the entries that reverse another entry where the reversal does not
   -- hold together: the entry reversed is not in the ledger, it belongs to
   -- another account, or it was reversed more than once. The count is the last
@@ -871,6 +880,32 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
     END LOOP;
     DBMS_OUTPUT.PUT_LINE('  ' || v_issues || ' reversal issue(s)');
   END print_reversal_issues;
+
+  PROCEDURE print_entries_without_description (
+    p_account_id IN NUMBER DEFAULT NULL
+  ) IS
+    v_issues NUMBER := 0;
+  BEGIN
+    DBMS_OUTPUT.PUT_LINE(
+      'Entries without a description' ||
+      CASE WHEN p_account_id IS NULL THEN ''
+           ELSE ' for account ' || p_account_id
+      END || ':');
+    FOR r IN (
+      SELECT entry_id, account_id, entry_date, amount
+        FROM ledger_entries
+       WHERE (description IS NULL OR TRIM(description) IS NULL)
+         AND (p_account_id IS NULL OR account_id = p_account_id)
+       ORDER BY entry_date, entry_id
+    ) LOOP
+      DBMS_OUTPUT.PUT_LINE('  entry ' || r.entry_id ||
+        ' on account ' || r.account_id || ' on ' ||
+        TO_CHAR(r.entry_date, 'YYYY-MM-DD') || ': ' || r.amount);
+      v_issues := v_issues + 1;
+    END LOOP;
+    DBMS_OUTPUT.PUT_LINE('  ' || v_issues ||
+      ' entry(ies) without a description');
+  END print_entries_without_description;
 
 END ledger_pkg;
 /
