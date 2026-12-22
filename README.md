@@ -71,6 +71,10 @@ checking that account balances match the ledger.
   and how many days before the date asked for that was, oldest first, then a
   count: the dormancy page a branch review asks for before it closes anything.
   An account with no entry at all shows never.
+- `print_entries_without_description` prints the entries that carry no
+  description, oldest first, with the account, the date and the amount, then a
+  count line. Every posting needs a narration for the customer to read and for
+  an auditor to follow. Pass an account to look at one account only.
 - `print_reversal_issues` prints the reversals that do not hold together: an
   entry reversing one that is not in the ledger, one reversing an entry on
   another account, and an entry reversed more than once, each with the reason,
