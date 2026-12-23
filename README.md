@@ -71,6 +71,10 @@ checking that account balances match the ledger.
   and how many days before the date asked for that was, oldest first, then a
   count: the dormancy page a branch review asks for before it closes anything.
   An account with no entry at all shows never.
+- `print_entries_on_closed_accounts` prints the entries sitting on accounts
+  marked CLOSED, with the holder, the date and the amount, then a count line.
+  post_entry refuses them, so a row here came from before the closure, from a
+  re-opened account or from a fix made straight to the table.
 - `print_entries_without_description` prints the entries that carry no
   description, oldest first, with the account, the date and the amount, then a
   count line. Every posting needs a narration for the customer to read and for
