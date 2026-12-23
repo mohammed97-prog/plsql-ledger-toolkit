@@ -156,6 +156,14 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
   -- review: what the bank holds and where the movement is
   PROCEDURE print_account_list;
 
+  -- Prints the entries posted to accounts that are CLOSED. post_entry refuses
+  -- them, so any row here came from before the closure, a re-opened account or
+  -- a fix made straight to the table; either way it is a posting nobody is
+  -- watching. Pass an account to look at one account only
+  PROCEDURE print_entries_on_closed_accounts (
+    p_account_id IN NUMBER DEFAULT NULL
+  );
+
   -- Prints the entries that carry no description, oldest first, with the
   -- account, the date and the amount, then a count. Every posting needs a
   -- narration for the customer to read and for an auditor to follow, so an
@@ -906,6 +914,34 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
     DBMS_OUTPUT.PUT_LINE('  ' || v_issues ||
       ' entry(ies) without a description');
   END print_entries_without_description;
+
+  PROCEDURE print_entries_on_closed_accounts (
+    p_account_id IN NUMBER DEFAULT NULL
+  ) IS
+    v_issues NUMBER := 0;
+  BEGIN
+    DBMS_OUTPUT.PUT_LINE(
+      'Entries on closed accounts' ||
+      CASE WHEN p_account_id IS NULL THEN ''
+           ELSE ' for account ' || p_account_id
+      END || ':');
+    FOR r IN (
+      SELECT l.entry_id, l.account_id, l.entry_date, l.amount,
+             a.holder_name
+        FROM ledger_entries l
+        JOIN accounts a ON a.account_id = l.account_id
+       WHERE a.status = 'CLOSED'
+         AND (p_account_id IS NULL OR l.account_id = p_account_id)
+       ORDER BY l.account_id, l.entry_date, l.entry_id
+    ) LOOP
+      DBMS_OUTPUT.PUT_LINE('  entry ' || r.entry_id ||
+        ' on closed account ' || r.account_id || ' (' || r.holder_name ||
+        ') on ' || TO_CHAR(r.entry_date, 'YYYY-MM-DD') || ': ' || r.amount);
+      v_issues := v_issues + 1;
+    END LOOP;
+    DBMS_OUTPUT.PUT_LINE('  ' || v_issues ||
+      ' entry(ies) on closed accounts');
+  END print_entries_on_closed_accounts;
 
 END ledger_pkg;
 /
