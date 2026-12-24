@@ -156,6 +156,14 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
   -- review: what the bank holds and where the movement is
   PROCEDURE print_account_list;
 
+  -- Prints the trial balance as CSV lines for a spreadsheet: the header, one
+  -- line per account with money in, money out and the net, then a total line.
+  -- The same figures print_trial_balance lays out for reading
+  PROCEDURE print_trial_balance_csv (
+    p_from IN DATE,
+    p_to   IN DATE
+  );
+
   -- Prints the entries posted to accounts that are CLOSED. post_entry refuses
   -- them, so any row here came from before the closure, a re-opened account or
   -- a fix made straight to the table; either way it is a posting nobody is
@@ -942,6 +950,40 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
     DBMS_OUTPUT.PUT_LINE('  ' || v_issues ||
       ' entry(ies) on closed accounts');
   END print_entries_on_closed_accounts;
+
+  PROCEDURE print_trial_balance_csv (
+    p_from IN DATE,
+    p_to   IN DATE
+  ) IS
+    v_in   NUMBER := 0;
+    v_out  NUMBER := 0;
+  BEGIN
+    DBMS_OUTPUT.PUT_LINE('account_id,holder,money_in,money_out,net');
+    FOR r IN (
+      SELECT a.account_id,
+             a.holder_name,
+             NVL(SUM(CASE WHEN l.amount > 0 THEN l.amount END), 0)  AS money_in,
+             NVL(SUM(CASE WHEN l.amount < 0 THEN -l.amount END), 0) AS money_out,
+             NVL(SUM(l.amount), 0)                                  AS net
+        FROM accounts a
+        LEFT JOIN ledger_entries l
+          ON l.account_id = a.account_id
+         AND l.entry_date >= p_from
+         AND l.entry_date < p_to + 1
+       GROUP BY a.account_id, a.holder_name
+       ORDER BY a.account_id
+    ) LOOP
+      DBMS_OUTPUT.PUT_LINE(r.account_id || ',"' || r.holder_name || '",' ||
+        TO_CHAR(r.money_in, 'FM9999999990.00') || ',' ||
+        TO_CHAR(r.money_out, 'FM9999999990.00') || ',' ||
+        TO_CHAR(r.net, 'FM9999999990.00'));
+      v_in := v_in + r.money_in;
+      v_out := v_out + r.money_out;
+    END LOOP;
+    DBMS_OUTPUT.PUT_LINE('total,,' || TO_CHAR(v_in, 'FM9999999990.00') || ',' ||
+      TO_CHAR(v_out, 'FM9999999990.00') || ',' ||
+      TO_CHAR(v_in - v_out, 'FM9999999990.00'));
+  END print_trial_balance_csv;
 
 END ledger_pkg;
 /
