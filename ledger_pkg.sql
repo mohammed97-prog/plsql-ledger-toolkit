@@ -156,6 +156,13 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
   -- review: what the bank holds and where the movement is
   PROCEDURE print_account_list;
 
+  -- Prints the accounts holding the most, biggest first, with the holder, the
+  -- stored balance and the status, then a count. The page a branch manager
+  -- reads when the question is where the money sits
+  PROCEDURE print_top_holders (
+    p_limit IN NUMBER DEFAULT 10
+  );
+
   -- Prints the trial balance as CSV lines for a spreadsheet: the header, one
   -- line per account with money in, money out and the net, then a total line.
   -- The same figures print_trial_balance lays out for reading
@@ -984,6 +991,26 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
       TO_CHAR(v_out, 'FM9999999990.00') || ',' ||
       TO_CHAR(v_in - v_out, 'FM9999999990.00'));
   END print_trial_balance_csv;
+
+  PROCEDURE print_top_holders (
+    p_limit IN NUMBER DEFAULT 10
+  ) IS
+    v_shown NUMBER := 0;
+  BEGIN
+    DBMS_OUTPUT.PUT_LINE('Top ' || p_limit || ' accounts by balance:');
+    FOR r IN (
+      SELECT account_id, holder_name, balance, status
+        FROM accounts
+       ORDER BY balance DESC, account_id
+    ) LOOP
+      EXIT WHEN v_shown >= p_limit;
+      DBMS_OUTPUT.PUT_LINE('  ' || r.account_id || ' ' || r.holder_name ||
+        ' (' || r.status || '): ' ||
+        TO_CHAR(r.balance, 'FM9999999990.00'));
+      v_shown := v_shown + 1;
+    END LOOP;
+    DBMS_OUTPUT.PUT_LINE('  ' || v_shown || ' account(s) listed');
+  END print_top_holders;
 
 END ledger_pkg;
 /
