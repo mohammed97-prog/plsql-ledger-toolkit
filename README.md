@@ -71,6 +71,9 @@ checking that account balances match the ledger.
   and how many days before the date asked for that was, oldest first, then a
   count: the dormancy page a branch review asks for before it closes anything.
   An account with no entry at all shows never.
+- `print_top_holders` prints the accounts holding the most, biggest first,
+  with the holder, the stored balance and the status, then a count line. It is
+  the page a branch manager reads when the question is where the money sits.
 - `print_trial_balance_csv` prints the trial balance as CSV lines for a
   spreadsheet: a header, one line per account with money in, money out and the
   net, then a total line. The same figures `print_trial_balance` lays out for
