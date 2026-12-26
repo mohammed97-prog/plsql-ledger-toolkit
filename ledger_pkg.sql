@@ -156,6 +156,13 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
   -- review: what the bank holds and where the movement is
   PROCEDURE print_account_list;
 
+  -- Prints one line per month of a year: how many entries, money in, money out
+  -- and the net movement, in date order, then the year's totals. The month by
+  -- month shape of a year is what a branch review opens with
+  PROCEDURE print_monthly_summary (
+    p_year IN NUMBER
+  );
+
   -- Prints the accounts holding the most, biggest first, with the holder, the
   -- stored balance and the status, then a count. The page a branch manager
   -- reads when the question is where the money sits
@@ -1011,6 +1018,43 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
     END LOOP;
     DBMS_OUTPUT.PUT_LINE('  ' || v_shown || ' account(s) listed');
   END print_top_holders;
+
+  PROCEDURE print_monthly_summary (
+    p_year IN NUMBER
+  ) IS
+    v_year_start DATE := TO_DATE(p_year || '-01-01', 'YYYY-MM-DD');
+    v_in         NUMBER := 0;
+    v_out        NUMBER := 0;
+    v_entries    NUMBER := 0;
+  BEGIN
+    DBMS_OUTPUT.PUT_LINE('Month        entries      money in     money out           net');
+    FOR r IN (
+      SELECT TO_CHAR(entry_date, 'YYYY-MM') AS ym,
+             COUNT(*) AS entries,
+             NVL(SUM(CASE WHEN amount > 0 THEN amount END), 0)  AS money_in,
+             NVL(SUM(CASE WHEN amount < 0 THEN -amount END), 0) AS money_out,
+             NVL(SUM(amount), 0) AS net
+        FROM ledger_entries
+       WHERE entry_date >= v_year_start
+         AND entry_date < ADD_MONTHS(v_year_start, 12)
+       GROUP BY TO_CHAR(entry_date, 'YYYY-MM')
+       ORDER BY 1
+    ) LOOP
+      DBMS_OUTPUT.PUT_LINE(RPAD(r.ym, 10) ||
+        LPAD(TO_CHAR(r.entries), 9) ||
+        LPAD(TO_CHAR(r.money_in, 'FM9999999990.00'), 14) ||
+        LPAD(TO_CHAR(r.money_out, 'FM9999999990.00'), 14) ||
+        LPAD(TO_CHAR(r.net, 'FM9999999990.00'), 14));
+      v_entries := v_entries + r.entries;
+      v_in := v_in + r.money_in;
+      v_out := v_out + r.money_out;
+    END LOOP;
+    DBMS_OUTPUT.PUT_LINE(RPAD('year ' || p_year, 10) ||
+      LPAD(TO_CHAR(v_entries), 9) ||
+      LPAD(TO_CHAR(v_in, 'FM9999999990.00'), 14) ||
+      LPAD(TO_CHAR(v_out, 'FM9999999990.00'), 14) ||
+      LPAD(TO_CHAR(v_in - v_out, 'FM9999999990.00'), 14));
+  END print_monthly_summary;
 
 END ledger_pkg;
 /
