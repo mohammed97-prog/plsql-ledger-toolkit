@@ -71,6 +71,9 @@ checking that account balances match the ledger.
   and how many days before the date asked for that was, oldest first, then a
   count: the dormancy page a branch review asks for before it closes anything.
   An account with no entry at all shows never.
+- `print_monthly_summary` prints one line per month of a year with the entry
+  count, money in, money out and the net movement, in date order, then the
+  year's totals: the month by month shape a branch review opens with.
 - `print_top_holders` prints the accounts holding the most, biggest first,
   with the holder, the stored balance and the status, then a count line. It is
   the page a branch manager reads when the question is where the money sits.
