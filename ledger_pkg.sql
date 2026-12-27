@@ -156,6 +156,13 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
   -- review: what the bank holds and where the movement is
   PROCEDURE print_account_list;
 
+  -- Prints one line per day of a month: how many entries, money in, money out
+  -- and the net movement, in date order, then the month's totals. The day by
+  -- day shape is what a cash office reads against the drawer counts
+  PROCEDURE print_daily_totals (
+    p_month IN VARCHAR2
+  );
+
   -- Prints one line per month of a year: how many entries, money in, money out
   -- and the net movement, in date order, then the year's totals. The month by
   -- month shape of a year is what a branch review opens with
@@ -1055,6 +1062,43 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
       LPAD(TO_CHAR(v_out, 'FM9999999990.00'), 14) ||
       LPAD(TO_CHAR(v_in - v_out, 'FM9999999990.00'), 14));
   END print_monthly_summary;
+
+  PROCEDURE print_daily_totals (
+    p_month IN VARCHAR2
+  ) IS
+    v_start   DATE := TO_DATE('01-' || p_month, 'DD-MM-YYYY');
+    v_in      NUMBER := 0;
+    v_out     NUMBER := 0;
+    v_entries NUMBER := 0;
+  BEGIN
+    DBMS_OUTPUT.PUT_LINE('Day          entries      money in     money out           net');
+    FOR r IN (
+      SELECT TO_CHAR(entry_date, 'YYYY-MM-DD') AS day,
+             COUNT(*) AS entries,
+             NVL(SUM(CASE WHEN amount > 0 THEN amount END), 0)  AS money_in,
+             NVL(SUM(CASE WHEN amount < 0 THEN -amount END), 0) AS money_out,
+             NVL(SUM(amount), 0) AS net
+        FROM ledger_entries
+       WHERE entry_date >= v_start
+         AND entry_date < ADD_MONTHS(v_start, 1)
+       GROUP BY TO_CHAR(entry_date, 'YYYY-MM-DD')
+       ORDER BY 1
+    ) LOOP
+      DBMS_OUTPUT.PUT_LINE(RPAD(r.day, 12) ||
+        LPAD(TO_CHAR(r.entries), 9) ||
+        LPAD(TO_CHAR(r.money_in, 'FM9999999990.00'), 14) ||
+        LPAD(TO_CHAR(r.money_out, 'FM9999999990.00'), 14) ||
+        LPAD(TO_CHAR(r.net, 'FM9999999990.00'), 14));
+      v_entries := v_entries + r.entries;
+      v_in := v_in + r.money_in;
+      v_out := v_out + r.money_out;
+    END LOOP;
+    DBMS_OUTPUT.PUT_LINE(RPAD(p_month, 12) ||
+      LPAD(TO_CHAR(v_entries), 9) ||
+      LPAD(TO_CHAR(v_in, 'FM9999999990.00'), 14) ||
+      LPAD(TO_CHAR(v_out, 'FM9999999990.00'), 14) ||
+      LPAD(TO_CHAR(v_in - v_out, 'FM9999999990.00'), 14));
+  END print_daily_totals;
 
 END ledger_pkg;
 /
