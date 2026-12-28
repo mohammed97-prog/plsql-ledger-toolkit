@@ -156,6 +156,13 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
   -- review: what the bank holds and where the movement is
   PROCEDURE print_account_list;
 
+  -- Prints the cash position of one day: the money in and out through each
+  -- channel, and the total, which is what the cash office checks the drawers
+  -- against at the close
+  PROCEDURE print_cash_position (
+    p_date IN DATE
+  );
+
   -- Prints one line per day of a month: how many entries, money in, money out
   -- and the net movement, in date order, then the month's totals. The day by
   -- day shape is what a cash office reads against the drawer counts
@@ -1099,6 +1106,37 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
       LPAD(TO_CHAR(v_out, 'FM9999999990.00'), 14) ||
       LPAD(TO_CHAR(v_in - v_out, 'FM9999999990.00'), 14));
   END print_daily_totals;
+
+  PROCEDURE print_cash_position (
+    p_date IN DATE
+  ) IS
+    v_in  NUMBER := 0;
+    v_out NUMBER := 0;
+  BEGIN
+    DBMS_OUTPUT.PUT_LINE('Channel           money in     money out           net');
+    FOR r IN (
+      SELECT channel,
+             NVL(SUM(CASE WHEN amount > 0 THEN amount END), 0)  AS money_in,
+             NVL(SUM(CASE WHEN amount < 0 THEN -amount END), 0) AS money_out,
+             NVL(SUM(amount), 0) AS net
+        FROM ledger_entries
+       WHERE entry_date >= TRUNC(p_date)
+         AND entry_date < TRUNC(p_date) + 1
+       GROUP BY channel
+       ORDER BY channel
+    ) LOOP
+      DBMS_OUTPUT.PUT_LINE(RPAD(r.channel, 16) ||
+        LPAD(TO_CHAR(r.money_in, 'FM9999999990.00'), 14) ||
+        LPAD(TO_CHAR(r.money_out, 'FM9999999990.00'), 14) ||
+        LPAD(TO_CHAR(r.net, 'FM9999999990.00'), 14));
+      v_in := v_in + r.money_in;
+      v_out := v_out + r.money_out;
+    END LOOP;
+    DBMS_OUTPUT.PUT_LINE(RPAD('total', 16) ||
+      LPAD(TO_CHAR(v_in, 'FM9999999990.00'), 14) ||
+      LPAD(TO_CHAR(v_out, 'FM9999999990.00'), 14) ||
+      LPAD(TO_CHAR(v_in - v_out, 'FM9999999990.00'), 14));
+  END print_cash_position;
 
 END ledger_pkg;
 /
