@@ -71,6 +71,9 @@ checking that account balances match the ledger.
   and how many days before the date asked for that was, oldest first, then a
   count: the dormancy page a branch review asks for before it closes anything.
   An account with no entry at all shows never.
+- `print_cash_position` prints one day's money in, money out and net for each
+  channel, with the total, which is what the cash office checks the drawers
+  against at the close.
 - `print_daily_totals` prints one line per day of a month (entries, money in,
   money out, net) then the month's totals, for a cash office to read against
   the drawer counts.
