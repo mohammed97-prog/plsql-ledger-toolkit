@@ -156,6 +156,15 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
   -- review: what the bank holds and where the movement is
   PROCEDURE print_account_list;
 
+  -- Prints one account's movement between two dates: every entry in date
+  -- order with its description and amount, then how many entries and the net
+  -- movement, which is what a customer query is answered with
+  PROCEDURE print_account_movement (
+    p_account IN NUMBER,
+    p_from    IN DATE,
+    p_to      IN DATE
+  );
+
   -- Prints the cash position of one day: the money in and out through each
   -- channel, and the total, which is what the cash office checks the drawers
   -- against at the close
@@ -1137,6 +1146,34 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
       LPAD(TO_CHAR(v_out, 'FM9999999990.00'), 14) ||
       LPAD(TO_CHAR(v_in - v_out, 'FM9999999990.00'), 14));
   END print_cash_position;
+
+  PROCEDURE print_account_movement (
+    p_account IN NUMBER,
+    p_from    IN DATE,
+    p_to      IN DATE
+  ) IS
+    v_entries NUMBER := 0;
+    v_net     NUMBER := 0;
+  BEGIN
+    DBMS_OUTPUT.PUT_LINE('Date         Description                    Amount');
+    FOR r IN (
+      SELECT entry_date, description, amount
+        FROM ledger_entries
+       WHERE account_id = p_account
+         AND entry_date >= TRUNC(p_from)
+         AND entry_date < TRUNC(p_to) + 1
+       ORDER BY entry_date, entry_id
+    ) LOOP
+      DBMS_OUTPUT.PUT_LINE(TO_CHAR(r.entry_date, 'YYYY-MM-DD') || '  ' ||
+        RPAD(SUBSTR(NVL(r.description, '(no description)'), 1, 28), 28) ||
+        LPAD(TO_CHAR(r.amount, 'FM9999999990.00'), 14));
+      v_entries := v_entries + 1;
+      v_net := v_net + r.amount;
+    END LOOP;
+    DBMS_OUTPUT.PUT_LINE(RPAD('account ' || p_account, 35) ||
+      v_entries || ' entries' ||
+      LPAD(TO_CHAR(v_net, 'FM9999999990.00'), 14));
+  END print_account_movement;
 
 END ledger_pkg;
 /
