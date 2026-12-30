@@ -156,6 +156,14 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
   -- review: what the bank holds and where the movement is
   PROCEDURE print_account_list;
 
+  -- Prints the entries of a period grouped by channel: how many, money in,
+  -- money out and the net, biggest net first, which is how the branch reads
+  -- where its business came through
+  PROCEDURE print_entries_by_channel (
+    p_from IN DATE,
+    p_to   IN DATE
+  );
+
   -- Prints one account's movement between two dates: every entry in date
   -- order with its description and amount, then how many entries and the net
   -- movement, which is what a customer query is answered with
@@ -1174,6 +1182,32 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
       v_entries || ' entries' ||
       LPAD(TO_CHAR(v_net, 'FM9999999990.00'), 14));
   END print_account_movement;
+
+  PROCEDURE print_entries_by_channel (
+    p_from IN DATE,
+    p_to   IN DATE
+  ) IS
+  BEGIN
+    DBMS_OUTPUT.PUT_LINE('Channel           entries      money in     money out           net');
+    FOR r IN (
+      SELECT channel,
+             COUNT(*) AS entries,
+             NVL(SUM(CASE WHEN amount > 0 THEN amount END), 0)  AS money_in,
+             NVL(SUM(CASE WHEN amount < 0 THEN -amount END), 0) AS money_out,
+             NVL(SUM(amount), 0) AS net
+        FROM ledger_entries
+       WHERE entry_date >= TRUNC(p_from)
+         AND entry_date < TRUNC(p_to) + 1
+       GROUP BY channel
+       ORDER BY net DESC
+    ) LOOP
+      DBMS_OUTPUT.PUT_LINE(RPAD(r.channel, 16) ||
+        LPAD(TO_CHAR(r.entries), 9) ||
+        LPAD(TO_CHAR(r.money_in, 'FM9999999990.00'), 14) ||
+        LPAD(TO_CHAR(r.money_out, 'FM9999999990.00'), 14) ||
+        LPAD(TO_CHAR(r.net, 'FM9999999990.00'), 14));
+    END LOOP;
+  END print_entries_by_channel;
 
 END ledger_pkg;
 /
