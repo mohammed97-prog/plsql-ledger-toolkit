@@ -156,6 +156,14 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
   -- review: what the bank holds and where the movement is
   PROCEDURE print_account_list;
 
+  -- Prints the entries of a period whose amount is at or above a threshold,
+  -- biggest first, which is how a reviewer picks the few entries worth reading
+  PROCEDURE print_entries_above (
+    p_amount IN NUMBER,
+    p_from   IN DATE,
+    p_to     IN DATE
+  );
+
   -- Prints the entries of a period grouped by channel: how many, money in,
   -- money out and the net, biggest net first, which is how the branch reads
   -- where its business came through
@@ -1208,6 +1216,31 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
         LPAD(TO_CHAR(r.net, 'FM9999999990.00'), 14));
     END LOOP;
   END print_entries_by_channel;
+
+  PROCEDURE print_entries_above (
+    p_amount IN NUMBER,
+    p_from   IN DATE,
+    p_to     IN DATE
+  ) IS
+    v_shown NUMBER := 0;
+  BEGIN
+    DBMS_OUTPUT.PUT_LINE('Date         Account  Description                    Amount');
+    FOR r IN (
+      SELECT account_id, entry_date, description, amount
+        FROM ledger_entries
+       WHERE entry_date >= TRUNC(p_from)
+         AND entry_date < TRUNC(p_to) + 1
+         AND ABS(amount) >= p_amount
+       ORDER BY ABS(amount) DESC, entry_id
+    ) LOOP
+      DBMS_OUTPUT.PUT_LINE(TO_CHAR(r.entry_date, 'YYYY-MM-DD') || '  ' ||
+        LPAD(TO_CHAR(r.account_id), 7) || '  ' ||
+        RPAD(SUBSTR(NVL(r.description, '(no description)'), 1, 28), 28) ||
+        LPAD(TO_CHAR(r.amount, 'FM9999999990.00'), 14));
+      v_shown := v_shown + 1;
+    END LOOP;
+    DBMS_OUTPUT.PUT_LINE(v_shown || ' entries at or above ' || p_amount);
+  END print_entries_above;
 
 END ledger_pkg;
 /
