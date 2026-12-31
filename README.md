@@ -71,6 +71,8 @@ checking that account balances match the ledger.
   and how many days before the date asked for that was, oldest first, then a
   count: the dormancy page a branch review asks for before it closes anything.
   An account with no entry at all shows never.
+- `print_entries_above` prints the entries of a period at or above a threshold,
+  biggest first, which is how a reviewer picks the few worth reading.
 - `print_entries_by_channel` prints a period's entries grouped by channel with
   the count, money in, money out and the net, biggest net first.
 - `print_account_movement` prints one account's entries between two dates with
