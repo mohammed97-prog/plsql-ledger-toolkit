@@ -156,6 +156,12 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
   -- review: what the bank holds and where the movement is
   PROCEDURE print_account_list;
 
+  -- Prints the accounts standing in the red on a date, with their balance,
+  -- smallest first. It is a position, not a charge: nothing here accrues
+  PROCEDURE print_negative_balances (
+    p_date IN DATE
+  );
+
   -- Prints the entries of a period whose amount is at or above a threshold,
   -- biggest first, which is how a reviewer picks the few entries worth reading
   PROCEDURE print_entries_above (
@@ -1241,6 +1247,28 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
     END LOOP;
     DBMS_OUTPUT.PUT_LINE(v_shown || ' entries at or above ' || p_amount);
   END print_entries_above;
+
+  PROCEDURE print_negative_balances (
+    p_date IN DATE
+  ) IS
+    v_count NUMBER := 0;
+  BEGIN
+    DBMS_OUTPUT.PUT_LINE('Account     Balance');
+    FOR r IN (
+      SELECT account_id, NVL(SUM(amount), 0) AS balance
+        FROM ledger_entries
+       WHERE entry_date < TRUNC(p_date) + 1
+       GROUP BY account_id
+      HAVING NVL(SUM(amount), 0) < 0
+       ORDER BY 2
+    ) LOOP
+      DBMS_OUTPUT.PUT_LINE(LPAD(TO_CHAR(r.account_id), 7) ||
+        LPAD(TO_CHAR(r.balance, 'FM9999999990.00'), 14));
+      v_count := v_count + 1;
+    END LOOP;
+    DBMS_OUTPUT.PUT_LINE(v_count || ' accounts in the red on ' ||
+      TO_CHAR(p_date, 'YYYY-MM-DD'));
+  END print_negative_balances;
 
 END ledger_pkg;
 /
