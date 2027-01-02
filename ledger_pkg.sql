@@ -156,6 +156,15 @@ CREATE OR REPLACE PACKAGE ledger_pkg AS
   -- review: what the bank holds and where the movement is
   PROCEDURE print_account_list;
 
+  -- Prints the accounts with the most money moving through them in a period,
+  -- turnover first: money in plus money out, which is the branch's busiest
+  -- accounts rather than its largest balances
+  PROCEDURE print_top_accounts_by_turnover (
+    p_from  IN DATE,
+    p_to    IN DATE,
+    p_limit IN NUMBER DEFAULT 10
+  );
+
   -- Prints the accounts standing in the red on a date, with their balance,
   -- smallest first. It is a position, not a charge: nothing here accrues
   PROCEDURE print_negative_balances (
@@ -1269,6 +1278,35 @@ CREATE OR REPLACE PACKAGE BODY ledger_pkg AS
     DBMS_OUTPUT.PUT_LINE(v_count || ' accounts in the red on ' ||
       TO_CHAR(p_date, 'YYYY-MM-DD'));
   END print_negative_balances;
+
+  PROCEDURE print_top_accounts_by_turnover (
+    p_from  IN DATE,
+    p_to    IN DATE,
+    p_limit IN NUMBER DEFAULT 10
+  ) IS
+    v_rank NUMBER := 0;
+  BEGIN
+    DBMS_OUTPUT.PUT_LINE('Rank  Account      money in     money out      turnover');
+    FOR r IN (
+      SELECT account_id,
+             NVL(SUM(CASE WHEN amount > 0 THEN amount END), 0)  AS money_in,
+             NVL(SUM(CASE WHEN amount < 0 THEN -amount END), 0) AS money_out,
+             NVL(SUM(ABS(amount)), 0) AS turnover
+        FROM ledger_entries
+       WHERE entry_date >= TRUNC(p_from)
+         AND entry_date < TRUNC(p_to) + 1
+       GROUP BY account_id
+       ORDER BY turnover DESC
+    ) LOOP
+      EXIT WHEN v_rank >= p_limit;
+      v_rank := v_rank + 1;
+      DBMS_OUTPUT.PUT_LINE(LPAD(TO_CHAR(v_rank), 4) || '  ' ||
+        LPAD(TO_CHAR(r.account_id), 7) ||
+        LPAD(TO_CHAR(r.money_in, 'FM9999999990.00'), 14) ||
+        LPAD(TO_CHAR(r.money_out, 'FM9999999990.00'), 14) ||
+        LPAD(TO_CHAR(r.turnover, 'FM9999999990.00'), 14));
+    END LOOP;
+  END print_top_accounts_by_turnover;
 
 END ledger_pkg;
 /
