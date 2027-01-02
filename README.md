@@ -71,6 +71,9 @@ checking that account balances match the ledger.
   and how many days before the date asked for that was, oldest first, then a
   count: the dormancy page a branch review asks for before it closes anything.
   An account with no entry at all shows never.
+- `print_top_accounts_by_turnover` prints the accounts with the most money
+  moving through them in a period, money in plus money out, which is the
+  branch's busiest accounts rather than its largest balances.
 - `print_negative_balances` prints the accounts standing in the red on a date
   with their balance, smallest first. A position, not a charge: nothing accrues.
 - `print_entries_above` prints the entries of a period at or above a threshold,
